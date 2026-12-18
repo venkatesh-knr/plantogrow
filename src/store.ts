@@ -55,6 +55,14 @@ interface State {
 
 const now = () => new Date().toISOString();
 
+/** A reminder time needs a day: today if the time is still ahead, else tomorrow */
+function dateForReminder(item: Pick<Item, 'listId' | 'remindAt' | 'due' | 'plannedFor' | 'status'>): string | undefined {
+  if (!item.remindAt || item.due || item.plannedFor || item.status !== 'open' || isRepeating(item)) return item.due;
+  const [h, m] = item.remindAt.split(':').map(Number);
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes() < h * 60 + m ? today() : tomorrow();
+}
+
 async function saveKV(key: string, value: unknown) {
   await db.kv.put({ key, value });
 }
@@ -151,6 +159,7 @@ export const useStore = create<State>((set, get) => {
         createdAt: now(),
         updatedAt: now(),
       };
+      item.due = dateForReminder(item);
       await db.items.add(item);
       set({ items: [...get().items, item] });
       return item;
@@ -175,6 +184,7 @@ export const useStore = create<State>((set, get) => {
         if (def.kind === 'pipeline' && next.stage === undefined) next.stage = 0;
       }
       if (patch.horizon && !('due' in patch)) next.due = dueForHorizon(patch.horizon) ?? (['today', 'tomorrow'].includes(old.horizon) ? undefined : old.due);
+      if (patch.remindAt) next.due = dateForReminder(next);
       await putItem(next);
     },
 

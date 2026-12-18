@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Field, Toggle, cx, inputCls } from '../components/ui';
 import { AREAS } from '../config';
-import { requestNotifications } from '../lib/native';
+import { isNative, requestNotifications } from '../lib/native';
 import { useStore } from '../store';
 import type { AreaId } from '../types';
 
@@ -13,7 +13,8 @@ export function Onboarding() {
   const [areas, setAreas] = useState<AreaId[]>(settings.areas);
   const [planTime, setPlanTime] = useState(settings.planTime);
   const [reviewTime, setReviewTime] = useState(settings.reviewTime);
-  const [notify, setNotify] = useState(false);
+  // the Android app's main job is reminding you: on by default there
+  const [notify, setNotify] = useState(isNative());
   const [first, setFirst] = useState(['', '', '']);
 
   const toggleArea = (a: AreaId) => setAreas(areas.includes(a) ? areas.filter((x) => x !== a) : [...areas, a]);
@@ -23,8 +24,10 @@ export function Onboarding() {
     setNotify(await requestNotifications());
   };
 
-  const finish = () =>
-    completeOnboarding({ name: name.trim(), areas: areas.length ? areas : settings.areas, planTime, reviewTime, notifications: notify }, first);
+  const finish = async () => {
+    const allowed = notify ? await requestNotifications() : false;
+    await completeOnboarding({ name: name.trim(), areas: areas.length ? areas : settings.areas, planTime, reviewTime, notifications: allowed }, first);
+  };
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col gap-4 px-5 pb-6 pt-5">

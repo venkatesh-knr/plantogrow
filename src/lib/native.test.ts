@@ -43,4 +43,23 @@ describe('Android reminder schedule', () => {
     expect(pay?.schedule?.at?.toString()).toContain('Dec 21 2026 10:00');
     expect(new Set(list.map((n) => n.id)).size).toBe(list.length);
   });
+
+  it('carries each reminder level and uses the loud channel for loud ones', async () => {
+    await s().updateSettings({ planAlert: 'alarm', reviewAlert: 'loud' });
+    const it1 = await s().addItem({ title: 'Call bank', listId: 'do-today', due: '2026-12-19', remindAt: '10:00', alert: 'loud' });
+    const list = buildSchedule(new Date('2026-12-18T07:00:00'));
+    const plan = list.find((n) => n.title === 'Plan your day')!;
+    expect(plan.extra.alert).toBe('alarm');
+    const review = list.find((n) => n.title === 'Evening review')!;
+    expect(review.channelId).toBe('ptg_loud');
+    const item = list.find((n) => n.body === 'Call bank')!;
+    expect(item.extra).toMatchObject({ alert: 'loud', itemId: it1.id });
+    expect(item.actionTypeId).toBe('item');
+    expect(plan.actionTypeId).toBe('plain');
+  });
+
+  it('defaults to a normal notification', async () => {
+    const list = buildSchedule(new Date('2026-12-18T07:00:00'));
+    expect(list.every((n) => n.extra.alert === 'notify' && n.channelId === 'reminders')).toBe(true);
+  });
 });

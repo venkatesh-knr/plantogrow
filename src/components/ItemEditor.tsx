@@ -1,6 +1,7 @@
 import { Check, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
+  ALERT_MODES,
   AREAS,
   AREA_FIELDS,
   CADENCE_LABEL,
@@ -15,6 +16,7 @@ import {
   listsOfArea,
 } from '../config';
 import { dueForHorizon, niceDate, nextDue, today, uid } from '../lib/logic';
+import { isNative } from '../lib/native';
 import { useStore, type NewItem } from '../store';
 import type { Item } from '../types';
 import { useUI } from '../ui-store';
@@ -241,6 +243,19 @@ export function ItemEditor() {
             <span>Remind me at</span>
             <input type="time" value={d.remindAt ?? ''} onChange={(e) => set({ remindAt: e.target.value })} className="h-9 rounded-lg border border-line px-2" />
           </label>
+          {isNative() && d.remindAt && (
+            <div className="flex flex-col gap-1.5 border-b border-slate-100 py-2.5">
+              <span className="text-sm">How to remind</span>
+              <div role="radiogroup" aria-label="How to remind" className="grid grid-cols-3 gap-1.5">
+                {ALERT_MODES.map((m) => (
+                  <Chip key={m.id} className="rounded-xl px-1" active={(d.alert ?? 'notify') === m.id} onClick={() => set({ alert: m.id })}>
+                    {m.label}
+                  </Chip>
+                ))}
+              </div>
+              <span className="text-xs text-muted">{ALERT_MODES.find((m) => m.id === (d.alert ?? 'notify'))?.hint}</span>
+            </div>
+          )}
           <div className="flex min-h-12 items-center justify-between gap-3 border-b border-slate-100 text-sm">
             <span>Important</span>
             <Toggle on={!!d.starred} onChange={(v) => set({ starred: v })} label="Important" />

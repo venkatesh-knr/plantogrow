@@ -2,12 +2,12 @@ import { formatDistanceToNow, parseISO } from 'date-fns';
 import { ChevronLeft, Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Overline, Toggle, cx } from '../components/ui';
-import { AREAS, ROUTINES, listLabel } from '../config';
+import { ALERT_MODES, AREAS, ROUTINES, listLabel } from '../config';
 import { hourLabel } from '../lib/logic';
-import { exactAlarmsAllowed, isNative, openExactAlarmSetting, requestNotifications, saveFile, syncReminders } from '../lib/native';
+import { exactAlarmsAllowed, isNative, openExactAlarmSetting, openFullScreenSetting, reminderStatus, requestNotifications, saveFile, sendTestReminder, syncReminders, type ReminderStatus } from '../lib/native';
 import { href } from '../lib/router';
 import { isBackupFile, useStore } from '../store';
-import type { AreaId, Routine } from '../types';
+import type { AlertMode, AreaId, Routine } from '../types';
 import { useUI } from '../ui-store';
 
 const csvCell = (v: unknown) => {
@@ -50,6 +50,12 @@ export function Settings() {
   };
 
   const [exact, setExact] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<ReminderStatus | null>(null);
+  const refreshStatus = () => reminderStatus().then(setStatus);
+  useEffect(() => {
+    refreshStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.notifications]);
   useEffect(() => {
     exactAlarmsAllowed().then(setExact);
     const on = () => document.visibilityState === 'visible' && exactAlarmsAllowed().then(setExact);
@@ -90,14 +96,36 @@ export function Settings() {
           <span>Your name</span>
           <input className={cx(sel, 'w-40')} value={settings.name} onChange={(e) => updateSettings({ name: e.target.value })} />
         </label>
-        <label className={row}>
+        <div className={row}>
           <span>Plan my day reminder</span>
-          <input type="time" className={sel} value={settings.planTime} onChange={(e) => updateSettings({ planTime: e.target.value })} />
-        </label>
-        <label className={row}>
+          <span className="flex gap-1.5">
+            {isNative() && (
+              <select aria-label="Plan my day: how to remind" className={sel} value={settings.planAlert ?? 'notify'} onChange={(e) => updateSettings({ planAlert: e.target.value as AlertMode })}>
+                {ALERT_MODES.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <input type="time" aria-label="Plan my day time" className={sel} value={settings.planTime} onChange={(e) => updateSettings({ planTime: e.target.value })} />
+          </span>
+        </div>
+        <div className={row}>
           <span>Evening review reminder</span>
-          <input type="time" className={sel} value={settings.reviewTime} onChange={(e) => updateSettings({ reviewTime: e.target.value })} />
-        </label>
+          <span className="flex gap-1.5">
+            {isNative() && (
+              <select aria-label="Evening review: how to remind" className={sel} value={settings.reviewAlert ?? 'notify'} onChange={(e) => updateSettings({ reviewAlert: e.target.value as AlertMode })}>
+                {ALERT_MODES.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <input type="time" aria-label="Evening review time" className={sel} value={settings.reviewTime} onChange={(e) => updateSettings({ reviewTime: e.target.value })} />
+          </span>
+        </div>
         <div className={row}>
           <span>Notifications</span>
           <Toggle on={settings.notifications} onChange={notifyToggle} label="Notifications" />
@@ -132,6 +160,76 @@ export function Settings() {
           ? 'Reminders are scheduled on this phone and arrive even when the app is closed. Open the app at least once every two weeks to keep them coming.'
           : 'In the web version, reminders show only while the app is open. Install the Android app for reminders when it is closed.'}
       </p>
+
+      <Overline>Reminder check</Overline>
+      <Card className="flex flex-col gap-3 p-4">
+        {status && (
+          <ul className="flex flex-col gap-1.5 text-sm">
+            <li className="flex justify-between gap-3">
+              <span>Reminders in this app</span>
+              <b className={settings.notifications ? 'text-emerald-700' : 'text-rose-700'}>{settings.notifications ? 'On' : 'Off: turn on above'}</b>
+            </li>
+            {isNative() && (
+              <>
+                <li className="flex justify-between gap-3">
+                  <span>Android notification permission</span>
+                  <b className={status.permission === 'granted' ? 'text-emerald-700' : 'text-rose-700'}>{status.permission === 'granted' ? 'Allowed' : 'Not allowed'}</b>
+                </li>
+                <li className="flex justify-between gap-3">
+                  <span>On-time alarms</span>
+                  <b className={status.exact === false ? 'text-amber-700' : 'text-emerald-700'}>{status.exact === false ? 'Not allowed (may be late)' : 'Allowed'}</b>
+                </li>
+                <li className="flex justify-between gap-3">
+                  <span>Full-screen alarms</span>
+                  <b className={status.fullScreen === false ? 'text-amber-700' : 'text-emerald-700'}>{status.fullScreen === false ? 'Not allowed' : 'Allowed'}</b>
+                </li>
+                <li className="flex justify-between gap-3">
+                  <span>Reminders scheduled</span>
+                  <b>{status.pending}</b>
+                </li>
+                <li className="flex justify-between gap-3">
+                  <span>Alarms scheduled</span>
+                  <b>{status.alarms}</b>
+                </li>
+                {status.next && (
+                  <li className="flex justify-between gap-3">
+                    <span>Next one</span>
+                    <b>{status.next.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</b>
+                  </li>
+                )}
+              </>
+            )}
+          </ul>
+        )}
+        {isNative() && status?.fullScreen === false && (
+          <button onClick={openFullScreenSetting} className="flex flex-col gap-1 rounded-xl bg-amber-50 p-3 text-left text-amber-950">
+            <span className="text-sm font-semibold">Allow full-screen alarms</span>
+            <span className="text-[13px]">Without this, alarms still ring but show as a notification instead of over the lock screen. Tap and allow it for PlanToGrow.</span>
+          </button>
+        )}
+        <div className={cx('grid gap-2', isNative() ? 'grid-cols-3' : 'grid-cols-1')}>
+          {(isNative() ? ALERT_MODES : ALERT_MODES.slice(0, 1)).map((m) => (
+            <Button
+              key={m.id}
+              variant="secondary"
+              onClick={async () => {
+                const ok = await sendTestReminder(m.id);
+                say(ok ? `Test ${m.label.toLowerCase()} in 10 seconds. Press home and wait.` : 'Notifications are not allowed. Turn them on first.');
+                setTimeout(refreshStatus, 1500);
+              }}
+            >
+              {isNative() ? `Test ${m.label}` : 'Send a test reminder in 10 seconds'}
+            </Button>
+          ))}
+        </div>
+        {isNative() && <p className="text-xs text-muted">Each test rings 10 seconds after you tap it.</p>}
+        {isNative() && (
+          <p className="text-[13px] leading-5 text-slate-600">
+            No test reminder? Your phone's battery saver may be blocking PlanToGrow. Open Android <b>Settings → Apps → PlanToGrow</b> and set:{' '}
+            <b>Notifications</b> on (with sound and pop-up), <b>Battery</b> to <b>Unrestricted</b> / <b>Allow background activity</b>, and <b>Auto launch</b> on (if your phone has it).
+          </p>
+        )}
+      </Card>
 
       <Overline>Routine hours</Overline>
       <Card className="flex flex-col px-4">

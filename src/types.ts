@@ -18,6 +18,9 @@ export type Routine = 'morning' | 'day' | 'evening' | 'night';
 
 export type Slot = 'morning' | 'afternoon' | 'evening';
 
+/** How a reminder gets your attention (Android app) */
+export type AlertMode = 'notify' | 'loud' | 'alarm';
+
 export type MissReason = 'no-plan' | 'forgot' | 'no-focus' | 'too-big' | 'not-needed';
 
 export interface Step {
@@ -39,6 +42,8 @@ export interface Item {
   due?: string;
   /** HH:mm reminder on the due date (or daily for habits) */
   remindAt?: string;
+  /** notification (default), loud (alarm sound) or alarm (rings until stopped) */
+  alert?: AlertMode;
   starred?: boolean;
   /** yyyy-MM-dd the person committed to do it on (Top 3) */
   plannedFor?: string;
@@ -79,6 +84,8 @@ export interface Settings {
   onboarded: boolean;
   planTime: string; // HH:mm
   reviewTime: string; // HH:mm
+  planAlert?: AlertMode;
+  reviewAlert?: AlertMode;
   focusLimit: number;
   areas: AreaId[];
   notifications: boolean;

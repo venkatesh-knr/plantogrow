@@ -22,6 +22,7 @@ import {
   today,
   weekStart,
 } from '../lib/logic';
+import { isNative } from '../lib/native';
 import { href } from '../lib/router';
 import { useStore } from '../store';
 import type { Routine } from '../types';
@@ -84,6 +85,15 @@ export function Today() {
           </a>
         </div>
       </header>
+
+      {isNative() && !settings.notifications && (
+        <a href={href({ name: 'settings' })} className="flex items-center gap-3 rounded-2xl bg-rose-50 p-3.5 text-rose-950">
+          <span className="flex-1 text-sm">
+            <b>Reminders are off.</b> Turn them on so PlanToGrow can remind you, even when the app is closed.
+          </span>
+          <ChevronRight size={18} />
+        </a>
+      )}
 
       {d.carried.length > 0 && (
         <a href={href({ name: 'review', tab: 'today' })} className="flex items-center gap-3 rounded-2xl bg-amber-50 p-3.5 text-amber-950">

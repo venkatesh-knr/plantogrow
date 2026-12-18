@@ -1,4 +1,4 @@
-import type { AreaId, Cadence, Horizon, ListKind, MissReason, Routine, Settings } from './types';
+import type { AlertMode, AreaId, Cadence, Horizon, ListKind, MissReason, Routine, Settings } from './types';
 
 export interface ExtraField {
   key: string;
@@ -192,3 +192,9 @@ export const AREA_FIELDS: Partial<Record<AreaId, ExtraField[]>> = {
     { key: 'platform', label: 'Where', type: 'text', placeholder: 'e.g. YouTube, Netflix' },
   ],
 };
+
+export const ALERT_MODES: { id: AlertMode; label: string; hint: string }[] = [
+  { id: 'notify', label: 'Notification', hint: 'A normal notification with sound' },
+  { id: 'loud', label: 'Loud', hint: 'Alarm sound and long vibration, with Snooze and Done' },
+  { id: 'alarm', label: 'Alarm', hint: 'Rings until you stop it, full screen over the lock screen' },
+];

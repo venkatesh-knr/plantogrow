@@ -1,0 +1,103 @@
+package com.plantogrow.app;
+
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Bridge for PlanToGrow's alarms (used by src/lib/native.ts). */
+@CapacitorPlugin(name = "Alarm")
+public class AlarmPlugin extends Plugin {
+
+    private static String pendingRoute;
+
+    /** Remember which screen to open when the app is started from an alarm */
+    static void captureRoute(Intent intent) {
+        if (intent != null && intent.hasExtra(AlarmScheduler.EXTRA_ROUTE)) {
+            pendingRoute = intent.getStringExtra(AlarmScheduler.EXTRA_ROUTE);
+            intent.removeExtra(AlarmScheduler.EXTRA_ROUTE);
+        }
+    }
+
+    @Override
+    public void load() {
+        AlarmScheduler.createChannels(getContext());
+    }
+
+    /** alarms: [{ id, at (ms since 1970), title, body, route }] */
+    @PluginMethod
+    public void schedule(PluginCall call) {
+        JSArray list = call.getArray("alarms");
+        if (list == null) {
+            call.reject("alarms is required");
+            return;
+        }
+        try {
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                AlarmScheduler.schedule(getContext(), o.getInt("id"), o.getLong("at"),
+                    o.optString("title", "PlanToGrow"), o.optString("body", ""), o.optString("route", "#/"), o.optBoolean("keep", false));
+            }
+            call.resolve();
+        } catch (JSONException e) {
+            call.reject("Bad alarm data: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void cancelAll(PluginCall call) {
+        AlarmScheduler.cancelAll(getContext());
+        call.resolve();
+    }
+
+    /** Android 14+: full-screen alarms need "Full-screen notifications" access */
+    @PluginMethod
+    public void canUseFullScreen(PluginCall call) {
+        boolean ok = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            ok = nm == null || nm.canUseFullScreenIntent();
+        }
+        JSObject r = new JSObject();
+        r.put("value", ok);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openFullScreenSettings(PluginCall call) {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getContext().getPackageName()));
+            } else {
+                i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not open settings");
+        }
+    }
+
+    /** The screen an alarm asked to open, once */
+    @PluginMethod
+    public void consumeRoute(PluginCall call) {
+        JSObject r = new JSObject();
+        if (pendingRoute != null) r.put("route", pendingRoute);
+        pendingRoute = null;
+        call.resolve(r);
+    }
+}

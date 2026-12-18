@@ -32,6 +32,8 @@
     background: var(--color-ground);
     color: var(--color-ink);
     -webkit-tap-highlight-color: transparent;
+    /* no rubber-band bounce at the top and bottom of the screen */
+    overscroll-behavior: none;
   }
 
   body {

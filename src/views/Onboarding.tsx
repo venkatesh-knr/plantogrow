@@ -27,7 +27,7 @@ export function Onboarding() {
     completeOnboarding({ name: name.trim(), areas: areas.length ? areas : settings.areas, planTime, reviewTime, notifications: notify }, first);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col gap-6 px-5 pb-10 pt-7">
+    <main className="mx-auto flex min-h-dvh max-w-lg flex-col gap-4 px-5 pb-6 pt-5">
       <div className="flex gap-1.5" aria-label={`Step ${step + 1} of 3`}>
         {[0, 1, 2].map((i) => (
           <div key={i} className={cx('h-1 flex-1 rounded-full', i <= step ? 'bg-brand' : 'bg-slate-300')} />
@@ -35,15 +35,15 @@ export function Onboarding() {
       </div>
 
       {step === 0 && (
-        <section className="flex flex-1 flex-col gap-6">
-          <img src="./logo.webp" alt="PlanToGrow: Plan. Do. Grow." className="mx-auto mt-2 w-full max-w-xs" width="720" height="462" />
-          <div className="flex flex-col gap-3">
-            <h1 className="font-display text-3xl font-semibold leading-tight">Plan less. Finish more. Grow.</h1>
-            <p className="text-[17px] leading-7 text-muted">
+        <section className="flex flex-1 flex-col gap-4">
+          <img src="./logo.webp" alt="PlanToGrow: Plan. Do. Grow." className="mx-auto h-auto max-h-[21dvh] w-auto max-w-full object-contain" width="720" height="462" />
+          <div className="flex flex-col gap-2">
+            <h1 className="font-display text-[26px] font-semibold leading-tight">Plan less. Finish more. Grow.</h1>
+            <p className="text-[15px] leading-6 text-muted">
               Write down everything you want to do. Each day, pick just 3. The app reminds you, helps you start, and cheers every finish.
             </p>
           </div>
-          <ul className="flex flex-col gap-2.5 text-[15px]">
+          <ul className="flex flex-col gap-2 text-[15px]">
             {['All your lists in one place', 'A short morning plan and evening review', 'Habits by morning, day, evening and night'].map((t) => (
               <li key={t} className="flex items-center gap-2.5">
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-100 text-emerald-700">
@@ -56,7 +56,7 @@ export function Onboarding() {
           <Field label="What should I call you?" htmlFor="ob-name">
             <input id="ob-name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="given-name" />
           </Field>
-          <div className="mt-auto flex flex-col gap-2">
+          <div className="mt-auto flex flex-col gap-2 pt-2">
             <Button onClick={() => setStep(1)} className="h-13">
               Get started
             </Button>
@@ -66,10 +66,10 @@ export function Onboarding() {
       )}
 
       {step === 1 && (
-        <section className="flex flex-1 flex-col gap-6">
+        <section className="flex flex-1 flex-col gap-5">
           <div className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-brand">Step 2 of 3 · takes 1 minute</span>
-            <h1 className="font-display text-3xl font-semibold leading-tight">Pick what you want to stay on top of</h1>
+            <h1 className="font-display text-[26px] font-semibold leading-tight">Pick what you want to stay on top of</h1>
             <p className="text-[15px] text-muted">Start small. Every list stays available in Lists; these come first.</p>
           </div>
           <div className="grid grid-cols-3 gap-2.5">
@@ -116,10 +116,10 @@ export function Onboarding() {
       )}
 
       {step === 2 && (
-        <section className="flex flex-1 flex-col gap-6">
+        <section className="flex flex-1 flex-col gap-5">
           <div className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-brand">Step 3 of 3</span>
-            <h1 className="font-display text-3xl font-semibold leading-tight">Your first 3 things for today</h1>
+            <h1 className="font-display text-[26px] font-semibold leading-tight">Your first 3 things for today</h1>
             <p className="text-[15px] text-muted">Only 3. Finishing builds the habit faster than listing. You can skip this.</p>
           </div>
           <div className="flex flex-col gap-2.5">

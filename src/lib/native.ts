@@ -17,20 +17,34 @@ export const isNative = () => Capacitor.isNativePlatform();
 const DAYS_AHEAD = 14;
 const CHANNEL = 'reminders';
 /** Created by the app's own Android code (AlarmPlugin): alarm sound + long vibration */
-const LOUD_CHANNEL = 'ptg_loud';
-const SNOOZE_MIN = 10;
+const LOUD_CHANNEL = 'ptg_loud_v2';
 
-/** Our small Android plugin for "Alarm" reminders: rings until stopped, full screen */
+/**
+ * The app's own Android code (AlarmPlugin.java) schedules and shows every reminder:
+ * notify = normal notification, loud = alarm sound ~30 s, alarm = rings until stopped.
+ */
+interface NativeReminder {
+  id: number;
+  at: number;
+  title: string;
+  body: string;
+  route: string;
+  mode: AlertMode;
+  itemId?: string;
+  keep?: boolean;
+}
 interface AlarmPlugin {
-  schedule(o: { alarms: { id: number; at: number; title: string; body: string; route: string; keep?: boolean }[] }): Promise<void>;
+  schedule(o: { alarms: NativeReminder[] }): Promise<void>;
   cancelAll(): Promise<void>;
+  status(): Promise<{ count: number; next?: number }>;
   canUseFullScreen(): Promise<{ value: boolean }>;
   openFullScreenSettings(): Promise<void>;
-  consumeRoute(): Promise<{ route?: string }>;
+  consumeRoute(): Promise<{ route?: string; done?: string[] }>;
 }
 const Alarm = registerPlugin<AlarmPlugin>('Alarm');
 
 const channelFor = (mode: AlertMode) => (mode === 'loud' ? LOUD_CHANNEL : CHANNEL);
+const ALERT_LABEL: Record<AlertMode, string> = { notify: 'notification', loud: 'loud reminder', alarm: 'alarm' };
 
 /** A high-importance channel so reminders pop up with sound and vibration */
 async function ensureChannel() {
@@ -125,6 +139,16 @@ export function buildSchedule(now = new Date()): LocalNotificationSchema[] {
 
 let syncing = false;
 let alarmCount = 0;
+
+const toNative = (n: LocalNotificationSchema): NativeReminder => ({
+  id: n.id,
+  at: n.schedule!.at!.getTime(),
+  title: n.title,
+  body: n.body,
+  route: n.extra?.route ?? '#/',
+  mode: n.extra?.alert ?? 'notify',
+  itemId: n.extra?.itemId,
+});
 let again = false;
 
 /** Replace every pending reminder with a fresh schedule */
@@ -137,26 +161,18 @@ export async function syncReminders() {
   syncing = true;
   try {
     const { settings } = useStore.getState();
+    // reminders from older versions of the app were set through the notifications plugin
     const pending = await LocalNotifications.getPending();
-    // keep snoozed and test reminders; everything else is rebuilt below
-    const stale = pending.notifications.filter((n) => !n.extra?.keep);
-    if (stale.length) await LocalNotifications.cancel({ notifications: stale.map((n) => ({ id: n.id })) });
-    await Alarm.cancelAll().catch(() => undefined);
+    if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
+    await Alarm.cancelAll();
     alarmCount = 0;
     if (!settings.notifications) return;
     const perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted') return;
     await ensureChannel();
     const list = buildSchedule();
-    const alarms = list.filter((n) => n.extra?.alert === 'alarm');
-    const notes = list.filter((n) => n.extra?.alert !== 'alarm');
-    if (notes.length) await LocalNotifications.schedule({ notifications: notes });
-    if (alarms.length) {
-      await Alarm.schedule({
-        alarms: alarms.map((n) => ({ id: n.id, at: n.schedule!.at!.getTime(), title: n.title, body: n.body, route: n.extra?.route ?? '#/' })),
-      });
-      alarmCount = alarms.length;
-    }
+    if (list.length) await Alarm.schedule({ alarms: list.map(toNative) });
+    alarmCount = list.filter((n) => n.extra?.alert === 'alarm').length;
   } catch (e) {
     console.warn('Could not schedule reminders', e);
   } finally {
@@ -183,15 +199,14 @@ export interface ReminderStatus {
 export async function reminderStatus(): Promise<ReminderStatus> {
   const enabled = useStore.getState().settings.notifications;
   if (!isNative()) return { permission: 'unknown', enabled, exact: null, fullScreen: null, pending: 0, alarms: 0 };
-  const [perm, pend, exact, fullScreen] = await Promise.all([
+  const [perm, st, exact, fullScreen] = await Promise.all([
     LocalNotifications.checkPermissions().catch(() => ({ display: 'prompt' as const })),
-    LocalNotifications.getPending().catch(() => ({ notifications: [] })),
+    Alarm.status().catch(() => ({ count: 0, next: undefined })),
     exactAlarmsAllowed(),
     fullScreenAllowed(),
   ]);
-  const times = pend.notifications.map((n) => (n.schedule?.at ? new Date(n.schedule.at).getTime() : Infinity)).filter((t) => t !== Infinity);
   const display = perm.display === 'granted' ? 'granted' : perm.display === 'denied' ? 'denied' : 'prompt';
-  return { permission: display, enabled, exact, fullScreen, pending: pend.notifications.length, alarms: alarmCount, next: times.length ? new Date(Math.min(...times)) : undefined };
+  return { permission: display, enabled, exact, fullScreen, pending: st.count, alarms: alarmCount, next: st.next ? new Date(st.next) : undefined };
 }
 
 /** Rings in 10 seconds, so you can check sound, pop-up and battery settings */
@@ -206,24 +221,17 @@ export async function sendTestReminder(mode: AlertMode = 'notify'): Promise<bool
   const perm = await LocalNotifications.checkPermissions();
   if (perm.display !== 'granted' && (await LocalNotifications.requestPermissions()).display !== 'granted') return false;
   await ensureChannel();
-  if (mode === 'alarm') {
-    await Alarm.schedule({
-      alarms: [{ id: 999_002, at: Date.now() + 10_000, title: 'Test alarm', body: 'Alarms work on this phone. Tap Stop to end it.', route: '#/settings', keep: true }],
-    });
-    return true;
-  }
-  await LocalNotifications.schedule({
-    notifications: [
+  const label = ALERT_LABEL[mode];
+  await Alarm.schedule({
+    alarms: [
       {
-        id: mode === 'loud' ? 999_003 : 999_001,
-        title: mode === 'loud' ? 'Test loud reminder' : 'Test reminder',
-        body: 'Reminders work on this phone. You can close the app and still get them.',
-        schedule: { at: new Date(Date.now() + 10_000), allowWhileIdle: true },
-        smallIcon: 'ic_stat_notify',
-        iconColor: '#0B7D63',
-        channelId: channelFor(mode),
-        actionTypeId: 'plain',
-        extra: { route: '#/settings', alert: mode, keep: true },
+        id: 999_001 + ['notify', 'loud', 'alarm'].indexOf(mode),
+        at: Date.now() + 10_000,
+        title: `Test ${label}`,
+        body: { notify: 'Reminders work on this phone.', loud: 'Loud reminders work on this phone.', alarm: 'Alarms work on this phone. Tap Stop to end it.' }[mode],
+        route: '#/settings',
+        mode,
+        keep: true,
       },
     ],
   });
@@ -274,37 +282,18 @@ export async function openFullScreenSetting() {
   }
 }
 
-/** Snooze or Done from the notification's buttons */
-async function onAction(actionId: string, n: LocalNotificationSchema) {
-  const extra = (n.extra ?? {}) as { route?: string; alert?: AlertMode; itemId?: string };
-  if (actionId === 'snooze') {
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          ...n,
-          id: (n.id + 7919) & 0x3fffffff,
-          schedule: { at: new Date(Date.now() + SNOOZE_MIN * 60_000), allowWhileIdle: true },
-          smallIcon: 'ic_stat_notify',
-          iconColor: '#0B7D63',
-          channelId: channelFor(extra.alert ?? 'notify'),
-          extra: { ...extra, keep: true },
-        },
-      ],
-    });
-    return;
-  }
-  if (actionId === 'done' && extra.itemId) {
-    const item = useStore.getState().items.find((i) => i.id === extra.itemId);
-    if (item && item.status === 'open') await useStore.getState().toggleDone(item.id);
-    return;
-  }
-  if (typeof extra.route === 'string') window.location.hash = extra.route;
-}
-
-/** Opened from an alarm's "Open PlanToGrow" button */
+/** Opened from a reminder, or items marked Done from a notification's button */
 async function takeAlarmRoute() {
   try {
-    const { route } = await Alarm.consumeRoute();
+    const { route, done } = await Alarm.consumeRoute();
+    const st = useStore.getState();
+    for (const id of new Set(done ?? [])) {
+      const item = st.items.find((i) => i.id === id);
+      if (!item || item.status !== 'open') continue;
+      const repeating = kindOf(item) === 'habit' || kindOf(item) === 'recurring';
+      if (repeating && (item.log ?? []).includes(fmt(new Date()))) continue; // already checked in today
+      await st.toggleDone(id);
+    }
     if (route) window.location.hash = route;
   } catch {
     /* plugin missing (older build) */
@@ -344,13 +333,12 @@ export function initNative(handlers: { back: () => boolean }) {
       void syncReminders();
     }),
   );
-  subs.push(LocalNotifications.addListener('localNotificationActionPerformed', (a) => void onAction(a.actionId, a.notification)));
-  void LocalNotifications.registerActionTypes({
-    types: [
-      { id: 'item', actions: [{ id: 'done', title: 'Done' }, { id: 'snooze', title: `Snooze ${SNOOZE_MIN} min` }] },
-      { id: 'plain', actions: [{ id: 'snooze', title: `Snooze ${SNOOZE_MIN} min` }] },
-    ],
-  }).catch(() => undefined);
+  subs.push(
+    LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
+      const route = a.notification.extra?.route;
+      if (typeof route === 'string') window.location.hash = route;
+    }),
+  );
   void takeAlarmRoute();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const unsub = useStore.subscribe((s, prev) => {

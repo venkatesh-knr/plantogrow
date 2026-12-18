@@ -25,6 +25,8 @@ public class AlarmActivity extends Activity {
     private String title;
     private String body;
     private String route;
+    private String mode;
+    private String itemId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +54,9 @@ public class AlarmActivity extends Activity {
         title = i.getStringExtra(AlarmScheduler.EXTRA_TITLE);
         body = i.getStringExtra(AlarmScheduler.EXTRA_BODY);
         route = i.getStringExtra(AlarmScheduler.EXTRA_ROUTE);
+        mode = i.getStringExtra(AlarmScheduler.EXTRA_MODE);
+        itemId = i.getStringExtra(AlarmScheduler.EXTRA_ITEM);
+        if (mode == null) mode = AlarmScheduler.MODE_ALARM;
         if (title == null) title = "PlanToGrow";
         if (body == null) body = "";
         if (route == null) route = "#/";
@@ -123,7 +128,7 @@ public class AlarmActivity extends Activity {
 
         Button snooze = button("Snooze 10 min", Color.parseColor("#FFFFFF"), Color.parseColor("#0B4A5C"));
         snooze.setOnClickListener(v -> {
-            AlarmScheduler.snooze(this, id, title, body, route);
+            AlarmScheduler.snooze(this, id, title, body, route, mode, itemId);
             finish();
         });
         root.addView(snooze);

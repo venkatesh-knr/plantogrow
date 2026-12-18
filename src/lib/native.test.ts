@@ -51,7 +51,7 @@ describe('Android reminder schedule', () => {
     const plan = list.find((n) => n.title === 'Plan your day')!;
     expect(plan.extra.alert).toBe('alarm');
     const review = list.find((n) => n.title === 'Evening review')!;
-    expect(review.channelId).toBe('ptg_loud');
+    expect(review.channelId).toBe('ptg_loud_v2');
     const item = list.find((n) => n.body === 'Call bank')!;
     expect(item.extra).toMatchObject({ alert: 'loud', itemId: it1.id });
     expect(item.actionTypeId).toBe('item');

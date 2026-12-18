@@ -41,6 +41,7 @@
 
         <!-- The app's own alarm, Stop and Snooze events: not reachable by other apps -->
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+        <service android:name=".AlarmSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 
         <!-- Set alarms again after a restart or an app update (system-only broadcasts) -->
         <receiver android:name=".BootReceiver" android:exported="true">
@@ -77,4 +78,6 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 </manifest>

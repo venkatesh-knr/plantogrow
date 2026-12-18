@@ -36,7 +36,7 @@ public class AlarmPlugin extends Plugin {
         AlarmScheduler.createChannels(getContext());
     }
 
-    /** alarms: [{ id, at (ms since 1970), title, body, route }] */
+    /** alarms: [{ id, at (ms since 1970), title, body, route, mode, itemId, keep }] */
     @PluginMethod
     public void schedule(PluginCall call) {
         JSArray list = call.getArray("alarms");
@@ -48,7 +48,8 @@ public class AlarmPlugin extends Plugin {
             for (int i = 0; i < list.length(); i++) {
                 JSONObject o = list.getJSONObject(i);
                 AlarmScheduler.schedule(getContext(), o.getInt("id"), o.getLong("at"),
-                    o.optString("title", "PlanToGrow"), o.optString("body", ""), o.optString("route", "#/"), o.optBoolean("keep", false));
+                    o.optString("title", "PlanToGrow"), o.optString("body", ""), o.optString("route", "#/"),
+                    o.optString("mode", AlarmScheduler.MODE_NOTIFY), o.optString("itemId", ""), o.optBoolean("keep", false));
             }
             call.resolve();
         } catch (JSONException e) {
@@ -92,12 +93,27 @@ public class AlarmPlugin extends Plugin {
         }
     }
 
-    /** The screen an alarm asked to open, once */
+    /** How many reminders are set, and when the next one rings */
+    @PluginMethod
+    public void status(PluginCall call) {
+        long[] st = AlarmScheduler.status(getContext());
+        JSObject r = new JSObject();
+        r.put("count", st[0]);
+        if (st[1] > 0) r.put("next", st[1]);
+        call.resolve(r);
+    }
+
+    /** The screen a reminder asked to open, and items marked Done from notifications, once */
     @PluginMethod
     public void consumeRoute(PluginCall call) {
         JSObject r = new JSObject();
         if (pendingRoute != null) r.put("route", pendingRoute);
         pendingRoute = null;
+        try {
+            r.put("done", new JSArray(AlarmScheduler.takeDone(getContext()).toString()));
+        } catch (JSONException e) {
+            r.put("done", new JSArray());
+        }
         call.resolve(r);
     }
 }

@@ -2,13 +2,16 @@ import { useEffect } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CaptureSheet } from './components/CaptureSheet';
 import { ItemEditor } from './components/ItemEditor';
-import { Celebrate, FocusTimer, Toast } from './components/Overlays';
+import { Celebrate, Toast } from './components/Overlays';
+import { useFocus } from './lib/focus';
+import { applyTheme, watchSystemTheme } from './lib/theme';
 import { initNative } from './lib/native';
 import { useReminders } from './lib/reminders';
 import { useRoute } from './lib/router';
 import { useStore } from './store';
 import { useUI } from './ui-store';
 import { Decide } from './views/Decide';
+import { Focus } from './views/Focus';
 import { Habits } from './views/Habits';
 import { ListView } from './views/ListView';
 import { Lists } from './views/Lists';
@@ -34,12 +37,25 @@ export default function App() {
     return initNative({
       back: () => {
         const ui = useUI.getState();
-        if (ui.focusId) return ui.stopFocus(), true;
         if (ui.editor) return ui.closeEditor(), true;
         if (ui.capture) return ui.closeCapture(), true;
         return false;
       },
     });
+  }, [ready]);
+
+  const theme = settings.theme ?? 'system';
+  useEffect(() => {
+    if (!ready) return;
+    applyTheme(theme);
+    return watchSystemTheme(theme);
+  }, [ready, theme]);
+
+  // finish a focus session or break that ran out, also while on another screen
+  useEffect(() => {
+    if (!ready) return;
+    const t = setInterval(() => void useFocus.getState().tick(), 1000);
+    return () => clearInterval(t);
   }, [ready]);
 
   if (!ready) {
@@ -70,6 +86,9 @@ export default function App() {
     case 'settings':
       view = <Settings />;
       break;
+    case 'focus':
+      view = <Focus itemId={route.itemId} />;
+      break;
     default:
       view = <Today />;
   }
@@ -80,7 +99,6 @@ export default function App() {
       {route.name !== 'plan' && <BottomNav route={route} />}
       <CaptureSheet />
       <ItemEditor />
-      <FocusTimer />
       <Toast />
       <Celebrate />
     </>

@@ -37,6 +37,7 @@ interface NativeReminder {
 interface AlarmPlugin {
   schedule(o: { alarms: NativeReminder[] }): Promise<void>;
   cancelAll(): Promise<void>;
+  cancel(o: { ids: number[] }): Promise<void>;
   replaceAll(o: { alarms: NativeReminder[] }): Promise<void>;
   status(): Promise<{ count: number; next?: number }>;
   history(): Promise<{ items: { title: string; mode: AlertMode; at: number; fired: number }[] }>;
@@ -124,7 +125,9 @@ export function buildSchedule(now = new Date()): LocalNotificationSchema[] {
       if (d <= last) push(`talk:${i.id}:${d}`, at(d, i.remindAt), `Time to talk to ${i.title}`, 'Keep in touch', '#/list/talk-regular', i.alert, i.id);
       continue;
     }
-    const d = i.plannedFor && i.plannedFor >= fmt(now) ? i.plannedFor : i.due;
+    // the item's own date wins; "planned for" is used when there is no date, or the date has passed
+    const t0 = fmt(now);
+    const d = i.due && i.due >= t0 ? i.due : i.plannedFor && i.plannedFor >= t0 ? i.plannedFor : undefined;
     if (d && d >= fmt(now) && d <= last) push(`item:${i.id}:${d}`, at(d, i.remindAt), 'Reminder', i.title, '#/', i.alert, i.id);
   }
   return out.sort((a, b) => a.schedule!.at!.getTime() - b.schedule!.at!.getTime()).slice(0, MAX);
@@ -278,6 +281,26 @@ export async function reminderHistory(): Promise<FiredReminder[]> {
       .reverse();
   } catch {
     return [];
+  }
+}
+
+const FOCUS_ID = 999_200;
+
+/** Ring when a focus session or break ends, even with the screen off (Android) */
+export async function scheduleFocusEnd(at: number, title: string, body: string, mode: AlertMode) {
+  if (!isNative()) return;
+  try {
+    await Alarm.schedule({ alarms: [{ id: FOCUS_ID, at, title, body, route: '#/focus', mode, keep: true }] });
+  } catch {
+    /* older build */
+  }
+}
+export async function cancelFocusEnd() {
+  if (!isNative()) return;
+  try {
+    await Alarm.cancel({ ids: [FOCUS_ID] });
+  } catch {
+    /* older build */
   }
 }
 

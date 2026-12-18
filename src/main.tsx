@@ -10,6 +10,9 @@ import '@fontsource/space-grotesk/700.css';
 import './index.css';
 import App from './App.tsx';
 import { isNative } from './lib/native';
+import { applySavedTheme } from './lib/theme';
+
+applySavedTheme();
 
 if (!isNative() && import.meta.env.PROD) {
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));

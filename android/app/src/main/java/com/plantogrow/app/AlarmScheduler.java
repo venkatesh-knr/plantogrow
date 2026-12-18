@@ -331,6 +331,21 @@ public final class AlarmScheduler {
         return load(ctx, KEY_LOG);
     }
 
+    /** Cancel one reminder (e.g. a focus timer that was paused) */
+    static void cancelOne(Context ctx, int id) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        JSONArray arr = load(ctx, KEY);
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null || o.optInt("id") != id) continue;
+            if (am != null) {
+                am.cancel(broadcast(ctx, ACTION_FIRE, id, o.optString("title"), o.optString("body"),
+                    o.optString("route"), o.optString("mode", MODE_ALARM), o.optString("item")));
+            }
+        }
+        remove(ctx, id);
+    }
+
     /** Cancel the app's regular reminders; snoozed and test ones stay */
     static void cancelAll(Context ctx) {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);

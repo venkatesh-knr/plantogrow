@@ -68,7 +68,7 @@ export interface Item {
   doneAt?: string;
 }
 
-export type EventType = 'done' | 'habit' | 'missed' | 'dropped' | 'planned' | 'reviewed';
+export type EventType = 'done' | 'habit' | 'missed' | 'dropped' | 'planned' | 'reviewed' | 'focus';
 
 export interface HistoryEvent {
   id?: number;
@@ -77,6 +77,10 @@ export interface HistoryEvent {
   itemId?: string;
   listId?: string;
   reason?: MissReason;
+  /** focus sessions: minutes focused */
+  minutes?: number;
+  /** ISO time it was recorded (focus sessions) */
+  at?: string;
 }
 
 export interface Settings {
@@ -86,6 +90,12 @@ export interface Settings {
   reviewTime: string; // HH:mm
   planAlert?: AlertMode;
   reviewAlert?: AlertMode;
+  /** how a finished focus session or break tells you (Android) */
+  focusAlert?: AlertMode;
+  /** Matrix: due within this many days counts as urgent */
+  urgentDays?: number;
+  /** colour theme: follow the phone, or always light / dark */
+  theme?: 'system' | 'light' | 'dark';
   focusLimit: number;
   areas: AreaId[];
   notifications: boolean;

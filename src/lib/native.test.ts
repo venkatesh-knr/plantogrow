@@ -62,4 +62,12 @@ describe('Android reminder schedule', () => {
     const list = buildSchedule(new Date('2026-12-18T07:00:00'));
     expect(list.every((n) => n.extra.alert === 'notify' && n.channelId === 'reminders')).toBe(true);
   });
+
+  it('reminds on the item\'s own date even if it was put in today\'s Top 3', async () => {
+    await s().addItem({ title: 'CMC Vellore', listId: 'travel-short', due: '2026-12-19', remindAt: '05:00', plannedFor: '2026-12-18' });
+    const list = buildSchedule(new Date('2026-12-18T07:00:00'));
+    const r = list.find((n) => n.body === 'CMC Vellore')!;
+    expect(r.schedule!.at!.getDate()).toBe(19);
+    expect(r.schedule!.at!.getHours()).toBe(5);
+  });
 });

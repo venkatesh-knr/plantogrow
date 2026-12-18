@@ -47,6 +47,7 @@ interface State {
   setPlan: (picks: { id: string; slot?: Slot; nextStep?: string }[]) => Promise<void>;
   reviewItem: (id: string, action: ReviewAction, reason?: MissReason, nextStep?: string) => Promise<void>;
   closeDay: (mit?: string) => Promise<void>;
+  logFocus: (minutes: number, itemId?: string) => Promise<void>;
 
   exportData: () => BackupFile;
   importData: (data: BackupFile) => Promise<void>;
@@ -119,6 +120,18 @@ export const useStore = create<State>((set, get) => {
         db.kv.get('settings'),
         db.kv.get('progress'),
       ]);
+      // once: an item dated later that was put in today's Top 3 belongs to its own day's Top 3
+      const fixed = await db.kv.get('fix-top3-day');
+      if (!fixed) {
+        const t = today();
+        for (const i of items) {
+          if (i.status === 'open' && i.plannedFor && i.due && i.plannedFor >= t && i.due > i.plannedFor) {
+            i.plannedFor = i.due;
+            await db.items.put(i);
+          }
+        }
+        await db.kv.put({ key: 'fix-top3-day', value: true });
+      }
       set({
         items,
         events,
@@ -346,6 +359,13 @@ export const useStore = create<State>((set, get) => {
       }
       await putItem(moved);
       await pushEvent({ date, type: 'missed', itemId: id, listId: item.listId, reason });
+    },
+
+    logFocus: async (minutes, itemId) => {
+      if (minutes < 1) return;
+      const item = itemId ? get().items.find((i) => i.id === itemId) : undefined;
+      await pushEvent({ date: today(), type: 'focus', itemId: item?.id, listId: item?.listId, minutes: Math.round(minutes), at: new Date().toISOString() });
+      await addPoints(POINTS.focus);
     },
 
     closeDay: async (mit) => {

@@ -78,6 +78,18 @@ public class AlarmPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** ids: [number] */
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        JSArray ids = call.getArray("ids");
+        if (ids != null) {
+            for (int i = 0; i < ids.length(); i++) {
+                AlarmScheduler.cancelOne(getContext(), ids.optInt(i));
+            }
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void cancelAll(PluginCall call) {
         AlarmScheduler.cancelAll(getContext());

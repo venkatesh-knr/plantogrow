@@ -96,6 +96,22 @@ export function Settings() {
 
       <Overline>You and your day</Overline>
       <Card className="flex flex-col px-4">
+        <div className={row}>
+          <span>Theme</span>
+          <span role="radiogroup" aria-label="Theme" className="flex gap-1 rounded-lg bg-slate-200/70 p-0.5">
+            {(['system', 'light', 'dark'] as const).map((t) => (
+              <button
+                key={t}
+                role="radio"
+                aria-checked={(settings.theme ?? 'system') === t}
+                onClick={() => updateSettings({ theme: t })}
+                className={cx('min-h-9 rounded-md px-2.5 text-[13px]', (settings.theme ?? 'system') === t ? 'bg-white font-bold shadow-sm' : 'font-medium text-slate-600')}
+              >
+                {t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}
+              </button>
+            ))}
+          </span>
+        </div>
         <label className={row}>
           <span>Your name</span>
           <input className={cx(sel, 'w-40')} value={settings.name} onChange={(e) => updateSettings({ name: e.target.value })} />
@@ -152,6 +168,28 @@ export function Settings() {
             ))}
           </select>
         </label>
+        <label className={row}>
+          <span>Matrix: urgent if due within</span>
+          <select className={sel} value={settings.urgentDays ?? 2} onChange={(e) => updateSettings({ urgentDays: Number(e.target.value) })}>
+            {[0, 1, 2, 3, 5, 7].map((n) => (
+              <option key={n} value={n}>
+                {n === 0 ? 'today only' : `${n} day${n === 1 ? '' : 's'}`}
+              </option>
+            ))}
+          </select>
+        </label>
+        {isNative() && (
+          <label className={row}>
+            <span>Focus timer ends with</span>
+            <select className={sel} value={settings.focusAlert ?? 'loud'} onChange={(e) => updateSettings({ focusAlert: e.target.value as AlertMode })}>
+              {ALERT_MODES.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </Card>
       {isNative() && settings.notifications && exact === false && (
         <button onClick={openExactAlarmSetting} className="-mt-1 flex flex-col gap-1 rounded-2xl bg-amber-50 p-3.5 text-left text-amber-950">

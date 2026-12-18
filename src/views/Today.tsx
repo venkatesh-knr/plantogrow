@@ -1,6 +1,6 @@
 import { WeekStrip } from '../components/Calendar';
 import { addDays, format, startOfWeek } from 'date-fns';
-import { ChevronDown, ChevronRight, Flame, Inbox, Settings as Cog } from 'lucide-react';
+import { ChevronDown, ChevronRight, Flame, Inbox, Settings as Cog, Timer } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ItemRow } from '../components/ItemRow';
 import { Card, CheckButton, ProgressBar, SectionTitle, cx } from '../components/ui';
@@ -67,23 +67,34 @@ export function Today() {
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-5 px-5 pb-32 pt-6">
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <img src="mascot.webp" alt="" width={40} height={26} className="h-[26px] w-auto" />
+            <span className="font-display text-lg font-semibold tracking-tight text-brand-dark">
+              Plan<span className="text-brand">To</span>Grow
+            </span>
+          </span>
+          <div className="flex flex-none items-center gap-2">
+            <span className="flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-2 text-[13px] font-semibold text-streak" title="Days in a row with something done">
+              <Flame size={15} aria-hidden="true" />
+              {streakDays}
+              <span className="sr-only"> day streak</span>
+            </span>
+            <a href={href({ name: 'focus' })} aria-label="Focus timer" className="grid h-10 w-10 place-items-center rounded-xl bg-white text-brand">
+              <Timer size={20} />
+            </a>
+            <a href={href({ name: 'settings' })} aria-label="Settings" className="grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-600">
+              <Cog size={20} />
+            </a>
+          </div>
+        </div>
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-[13px] font-medium text-muted">{format(now, 'EEEE, d MMMM')}</span>
           <h1 className="font-display text-[28px] font-semibold leading-tight">
             {greeting(now)}
             {settings.name ? `, ${settings.name}` : ''}
           </h1>
-        </div>
-        <div className="flex flex-none items-center gap-2">
-          <span className="flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-2 text-[13px] font-semibold text-streak" title="Days in a row with something done">
-            <Flame size={15} aria-hidden="true" />
-            {streakDays}
-            <span className="sr-only"> day streak</span>
-          </span>
-          <a href={href({ name: 'settings' })} aria-label="Settings" className="grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-600">
-            <Cog size={20} />
-          </a>
         </div>
       </header>
 

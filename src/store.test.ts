@@ -124,4 +124,13 @@ describe('store', () => {
     expect(s().items[0]).toMatchObject({ horizon: 'week', starred: true });
     expect(s().progress.points).toBe(30);
   });
+
+  it('moves an item dated later out of today\'s Top 3 into its own day, once', async () => {
+    const t = today();
+    const tm = tomorrow();
+    await db.items.put({ id: 'x1', listId: 'travel-short', title: 'Trip', horizon: 'tomorrow', due: tm, plannedFor: t, status: 'open', createdAt: t, updatedAt: t });
+    await db.kv.delete('fix-top3-day');
+    await s().load();
+    expect(s().items.find((i) => i.id === 'x1')!.plannedFor).toBe(tm);
+  });
 });

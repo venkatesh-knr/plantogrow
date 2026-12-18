@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Button, Card, ListTag, Overline, ProgressBar, cx, inputCls } from '../components/ui';
 import { AREAS, MISS_REASONS, POINTS, ROUTINES, listById } from '../config';
 import { activeStreak, fmt, followThrough, isCarriedOver, isRepeating, kindOf, levelFor, streak, suggestionScore, today, weekStart } from '../lib/logic';
+import { fmtMinutes } from '../lib/focus';
 import { href, type Route } from '../lib/router';
 import { useStore, type ReviewAction } from '../store';
 import type { MissReason } from '../types';
@@ -169,7 +170,9 @@ function Insights() {
       .filter((a) => a.n > 0)
       .sort((a, b) => b.n - a.n);
     const habitWeek = events.filter((e) => e.type === 'habit' && e.date >= fmt(ws)).length;
-    return { weeks, reasons, misses: misses.length, doneMonth, doneByArea, habitWeek };
+    const focusWeekMin = events.reduce((n, e) => (e.type === 'focus' && e.date >= fmt(ws) ? n + (e.minutes ?? 0) : n), 0);
+    const focusLastWeekMin = events.reduce((n, e) => (e.type === 'focus' && e.date >= fmt(addDays(ws, -7)) && e.date < fmt(ws) ? n + (e.minutes ?? 0) : n), 0);
+    return { weeks, reasons, misses: misses.length, doneMonth, doneByArea, habitWeek, focusWeekMin, focusLastWeekMin };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events, t]);
   const lvl = levelFor(progress.points);
@@ -234,6 +237,18 @@ function Insights() {
           </>
         )}
       </Card>
+
+      <a href="#/focus" className="flex items-center gap-4 rounded-2xl bg-white p-4">
+        <span className="flex flex-1 flex-col gap-0.5">
+          <span className="text-sm font-semibold text-muted">Focus time this week</span>
+          <span className="font-display text-2xl font-bold text-brand">{fmtMinutes(d.focusWeekMin)}</span>
+        </span>
+        <span className="text-right text-xs text-muted">
+          last week
+          <br />
+          <b className="text-ink">{fmtMinutes(d.focusLastWeekMin)}</b>
+        </span>
+      </a>
 
       <div className="grid grid-cols-3 gap-2.5">
         <Card className="flex flex-col gap-1 p-3.5">

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Button, ListTag, Overline, cx } from '../components/ui';
 import { isCarriedOver, isOverdue, isRepeating, niceDate, suggestionScore, today } from '../lib/logic';
 import { go, href } from '../lib/router';
+import { quadrantOf } from '../lib/matrix';
 import { useStore } from '../store';
 import type { Item, Slot } from '../types';
 import { useUI } from '../ui-store';
@@ -26,14 +27,20 @@ export function PlanDay() {
     const seen = new Set([...carried, ...pickedToday].map((i) => i.id));
     const due = open.filter((i) => !seen.has(i.id) && i.due && i.due <= t).sort((a, b) => (a.due! < b.due! ? -1 : 1));
     due.forEach((i) => seen.add(i.id));
+    // one important-but-not-urgent item (Matrix box II), so big plans keep moving
+    const grow = open
+      .filter((i) => !seen.has(i.id) && quadrantOf(i, settings.urgentDays ?? 2) === 2)
+      .sort((a, b) => suggestionScore(b) - suggestionScore(a))
+      .slice(0, 1);
+    grow.forEach((i) => seen.add(i.id));
     const suggested = open
-      .filter((i) => !seen.has(i.id))
+      .filter((i) => !seen.has(i.id) && !(i.due && i.due > t)) // dated for a later day: it comes up on that day
       .map((i) => [i, suggestionScore(i)] as const)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10)
       .map(([i]) => i);
-    return { carried, pickedToday, due, suggested };
-  }, [items, t]);
+    return { carried, pickedToday, due, grow, suggested };
+  }, [items, t, settings.urgentDays]);
 
   const count = Object.keys(picks).length;
   const toggle = (id: string, item: Item) => {
@@ -153,6 +160,7 @@ export function PlanDay() {
           {renderGroup('Carried over', groups.carried, 'text-amber-800')}
           {renderGroup('Picked for today', groups.pickedToday.filter((i) => !groups.carried.includes(i)))}
           {renderGroup('Due today or overdue', groups.due, 'text-rose-700')}
+          {renderGroup('Grow from box II · important, not urgent', groups.grow, 'text-brand')}
           {renderGroup('Suggested from your lists', groups.suggested)}
         </>
       )}

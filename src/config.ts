@@ -124,7 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
   staleDays: 14,
 };
 
-export const POINTS = { done: 10, habit: 5, plan: 10, review: 15 };
+export const POINTS = { done: 10, habit: 5, plan: 10, review: 15, focus: 5 };
 
 export const listById = (id: string): ListDef => ALL_LISTS.find((l) => l.id === id) ?? INBOX;
 export const areaById = (id: AreaId) => AREAS.find((a) => a.id === id)!;

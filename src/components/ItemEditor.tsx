@@ -39,7 +39,7 @@ export function ItemEditor() {
     setStepText('');
     if (!editor) return setD(null);
     if (existing) {
-      setD({ ...existing, plannedToday: existing.plannedFor === today() });
+      setD({ ...existing, plannedToday: !!existing.plannedFor && existing.plannedFor >= today() });
     } else if (editor.draft) {
       setD({ ...editor.draft });
     }
@@ -47,15 +47,22 @@ export function ItemEditor() {
   }, [editor]);
 
   if (!editor || !d) return null;
-  const set = (patch: Partial<Draft>) => setD({ ...d, ...patch });
+  const set = (patch: Partial<Draft>) => {
+    const next = { ...d, ...patch };
+    setD(next);
+  };
   const def = listById(d.listId ?? 'inbox');
+  const top3Day = d.due && d.due > today() ? d.due : today();
+  const top3Label = top3Day === today() ? "In today's Top 3" : niceDate(top3Day) === 'Tomorrow' ? "In tomorrow's Top 3" : `In Top 3 for ${niceDate(top3Day)}`;
   const kind = def.kind;
 
   const save = async () => {
     if (!d.title.trim()) return;
     const { plannedToday, ...rest } = d;
     const t = today();
-    const planned = plannedToday ? t : rest.plannedFor === t ? undefined : rest.plannedFor;
+    // Top 3 belongs to the item's own day: dated tomorrow -> tomorrow's Top 3
+    const topDay = rest.due && rest.due > t ? rest.due : t;
+    const planned = plannedToday ? topDay : rest.plannedFor && rest.plannedFor >= t ? undefined : rest.plannedFor;
     const patch: NewItem = {
       ...rest,
       title: rest.title.trim(),
@@ -262,8 +269,8 @@ export function ItemEditor() {
           </div>
           {kind !== 'habit' && kind !== 'recurring' && (
             <div className="flex min-h-12 items-center justify-between gap-3 text-sm">
-              <span>In today's Top 3</span>
-              <Toggle on={!!d.plannedToday} onChange={(v) => set({ plannedToday: v })} label="In today's Top 3" />
+              <span>{top3Label}</span>
+              <Toggle on={!!d.plannedToday} onChange={(v) => set({ plannedToday: v })} label={top3Label} />
             </div>
           )}
         </div>

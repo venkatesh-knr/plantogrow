@@ -26,7 +26,10 @@ export const useUI = create<UIState>((set) => ({
   closeCapture: () => set({ capture: null }),
   openEditor: (arg) => set({ editor: arg, capture: null }),
   closeEditor: () => set({ editor: null }),
-  startFocus: (id) => set({ focusId: id }),
+  startFocus: (id) => {
+    set({ focusId: id });
+    window.location.hash = `#/focus/${encodeURIComponent(id)}`;
+  },
   stopFocus: () => set({ focusId: null }),
   say: (text) => set({ toast: { text, at: Date.now() } }),
 }));

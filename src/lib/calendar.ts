@@ -60,7 +60,12 @@ export function entriesOn(date: string, { items, settings, progress }: Data, now
       out.push({ key: i.id, kind: 'talk', title: i.title, sub: `${listLabel(i.listId)} · ${i.cadence ?? 'monthly'}`, time: i.remindAt, alert: i.alert, done: doneOn(i, date), item: i });
       continue;
     }
-    const when = i.status === 'done' ? (i.doneAt?.slice(0, 10) ?? i.plannedFor ?? i.due) : (i.plannedFor ?? i.due);
+    const when =
+      i.status === 'done'
+        ? (i.doneAt?.slice(0, 10) ?? i.plannedFor ?? i.due)
+        : i.due && i.due >= t
+          ? i.due // its own date wins
+          : (i.plannedFor ?? i.due);
     if (when !== date) continue;
     out.push({
       key: i.id,

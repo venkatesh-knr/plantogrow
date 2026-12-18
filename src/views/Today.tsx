@@ -269,23 +269,25 @@ export function Today() {
       {d.talk.length > 0 && (
         <section className="flex flex-col gap-2.5">
           <SectionTitle>Keep in touch</SectionTitle>
-          {d.talk.map((p) => (
-            <div key={p.id} className="flex flex-col gap-2.5 rounded-2xl bg-rose-50 p-3.5">
-              <span className="text-[15px] font-semibold text-rose-950">Time to talk to {p.title}</span>
-              <span className="text-[13px] text-slate-600">
-                {p.log?.length ? `Last time ${niceDate([...p.log].sort().at(-1)!)} · ` : ''}
-                {CADENCE_LABEL[p.cadence ?? 'monthly']}
-              </span>
-              <div className="flex gap-2">
-                <button onClick={() => checkIn(p.id)} className="min-h-10 rounded-xl bg-rose-600 px-3.5 text-[13px] font-semibold text-white">
-                  Done, talked
+          <Card className="flex flex-col px-3.5">
+            {d.talk.map((p) => (
+              <div key={p.id} className="flex min-h-15 items-center gap-3 border-t border-slate-100 py-2 first:border-0">
+                <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand" aria-hidden="true">
+                  {p.title.trim().charAt(0).toUpperCase()}
+                </span>
+                <button onClick={() => openEditor({ id: p.id })} className="flex min-w-0 flex-1 flex-col text-left">
+                  <span className="truncate text-[15px] font-medium">Talk to {p.title}</span>
+                  <span className="truncate text-xs text-muted">
+                    {CADENCE_LABEL[p.cadence ?? 'monthly']}
+                    {p.log?.length ? ` · last time ${niceDate([...p.log].sort().at(-1)!).toLowerCase()}` : ''}
+                  </span>
                 </button>
-                <button onClick={() => openEditor({ id: p.id })} className="min-h-10 rounded-xl border border-rose-200 bg-white px-3.5 text-[13px] font-semibold text-rose-900">
-                  Details
+                <button onClick={() => checkIn(p.id)} className="min-h-9 flex-none rounded-xl border border-line px-3 text-[13px] font-semibold text-brand">
+                  Talked
                 </button>
               </div>
-            </div>
-          ))}
+            ))}
+          </Card>
         </section>
       )}
 

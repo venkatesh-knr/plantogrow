@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CaptureSheet } from './components/CaptureSheet';
 import { ItemEditor } from './components/ItemEditor';
+import { Tour } from './components/Tour';
 import { Celebrate, Toast } from './components/Overlays';
 import { useFocus } from './lib/focus';
 import { applyTheme, watchSystemTheme } from './lib/theme';
@@ -37,6 +38,7 @@ export default function App() {
     return initNative({
       back: () => {
         const ui = useUI.getState();
+        if (ui.tour) return ui.closeTour(), true;
         if (ui.editor) return ui.closeEditor(), true;
         if (ui.capture) return ui.closeCapture(), true;
         return false;
@@ -61,7 +63,13 @@ export default function App() {
   if (!ready) {
     return <div className="grid min-h-dvh place-items-center text-sm text-muted">Loading…</div>;
   }
-  if (!settings.onboarded) return <Onboarding />;
+  if (!settings.onboarded)
+    return (
+      <>
+        <Onboarding />
+        <Tour />
+      </>
+    );
 
   let view;
   switch (route.name) {
@@ -95,6 +103,7 @@ export default function App() {
 
   return (
     <>
+      <Tour />
       {view}
       {route.name !== 'plan' && <BottomNav route={route} />}
       <CaptureSheet />

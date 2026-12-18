@@ -4,6 +4,7 @@ import { Button, Field, Toggle, cx, inputCls } from '../components/ui';
 import { AREAS } from '../config';
 import { isNative, requestNotifications } from '../lib/native';
 import { useStore } from '../store';
+import { useUI } from '../ui-store';
 import type { AreaId } from '../types';
 
 export function Onboarding() {
@@ -27,6 +28,7 @@ export function Onboarding() {
   const finish = async () => {
     const allowed = notify ? await requestNotifications() : false;
     await completeOnboarding({ name: name.trim(), areas: areas.length ? areas : settings.areas, planTime, reviewTime, notifications: allowed }, first);
+    useUI.getState().openTour();
   };
 
   return (
@@ -39,7 +41,7 @@ export function Onboarding() {
 
       {step === 0 && (
         <section className="flex flex-1 flex-col gap-4">
-          <img src="./logo.webp" alt="PlanToGrow: Plan. Do. Grow." className="mx-auto h-auto max-h-[21dvh] w-auto max-w-full object-contain" width="720" height="462" />
+          <img src="./logo.webp" alt="PlanToGrow: Plan. Do. Grow." className="mx-auto h-auto max-h-[20dvh] w-auto max-w-full object-contain" width="720" height="462" />
           <div className="flex flex-col gap-2">
             <h1 className="font-display text-[26px] font-semibold leading-tight">Plan less. Finish more. Grow.</h1>
             <p className="text-[15px] leading-6 text-muted">
@@ -59,11 +61,16 @@ export function Onboarding() {
           <Field label="What should I call you?" htmlFor="ob-name">
             <input id="ob-name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="given-name" />
           </Field>
-          <div className="mt-auto flex flex-col gap-2 pt-2">
+          <div className="mt-auto flex flex-col gap-2 pt-1">
             <Button onClick={() => setStep(1)} className="h-13">
               Get started
             </Button>
-            <p className="text-center text-xs text-muted">No account. Your data stays on this device.</p>
+            <p className="text-center text-xs text-muted">
+              No account, data stays on this device ·{' '}
+              <button onClick={() => useUI.getState().openTour()} className="font-semibold text-brand underline-offset-2 hover:underline">
+                See how it works
+              </button>
+            </p>
           </div>
         </section>
       )}

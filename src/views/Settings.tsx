@@ -336,6 +336,15 @@ export function Settings() {
         })}
       </Card>
 
+      <Overline>Help</Overline>
+      <button onClick={() => useUI.getState().openTour()} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-left">
+        <span className="flex flex-1 flex-col">
+          <span className="text-[15px] font-semibold">How PlanToGrow works</span>
+          <span className="text-[13px] text-muted">A 1-minute tour of every feature</span>
+        </span>
+        <span className="text-brand" aria-hidden="true">›</span>
+      </button>
+
       <Overline>Your data</Overline>
       <div className="flex gap-2.5 rounded-2xl bg-brand-soft p-3.5 text-[13px] leading-5 text-indigo-950">
         <Lock size={18} className="mt-0.5 flex-none" aria-hidden="true" />

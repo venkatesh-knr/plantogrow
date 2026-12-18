@@ -7,6 +7,10 @@ interface UIState {
   /** full editor: existing item id, or a draft for a new item */
   editor: { id?: string; draft?: NewItem } | null;
   focusId: string | null;
+  /** the 1-minute "how it works" tour */
+  tour: boolean;
+  openTour: () => void;
+  closeTour: () => void;
   toast: { text: string; at: number } | null;
   openCapture: (preset?: Partial<NewItem>) => void;
   closeCapture: () => void;
@@ -21,6 +25,9 @@ export const useUI = create<UIState>((set) => ({
   capture: null,
   editor: null,
   focusId: null,
+  tour: false,
+  openTour: () => set({ tour: true, editor: null, capture: null }),
+  closeTour: () => set({ tour: false }),
   toast: null,
   openCapture: (preset) => set({ capture: { preset } }),
   closeCapture: () => set({ capture: null }),

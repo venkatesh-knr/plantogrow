@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #17171f;
+  --color-muted: #5b5b6b;
+  --color-line: #e2e2ea;
+  --color-ground: #f5f8f7;
+  /* PlanToGrow palette, taken from the mascot logo */
+  --color-brand: #0b7d63;
+  --color-brand-dark: #0b4a5c;
+  --color-brand-soft: #e3f5ee;
+  --color-streak: #a14a00;
+  /* the UI uses the indigo-* scale for brand tints: remap it to the logo teal */
+  --color-indigo-50: #effaf6;
+  --color-indigo-100: #d8f3e9;
+  --color-indigo-200: #b2e6d4;
+  --color-indigo-300: #7fd3b8;
+  --color-indigo-400: #43b897;
+  --color-indigo-500: #179c7b;
+  --color-indigo-600: #0b7d63;
+  --color-indigo-700: #0a6853;
+  --color-indigo-800: #0b5546;
+  --color-indigo-900: #0b4a5c;
+  --color-indigo-950: #07323f;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.anim-sheet {
+  animation: sheet-up 180ms ease-out;
+}
+.anim-fade {
+  animation: fade-in 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheet,
+  .anim-fade {
+    animation: none;
+  }
+}

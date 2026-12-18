@@ -1,0 +1,106 @@
+export type AreaId = 'do' | 'buy' | 'study' | 'read' | 'work' | 'plan' | 'travel' | 'talk' | 'watch';
+
+/** How a list behaves. */
+export type ListKind =
+  | 'inbox' // captured, not sorted yet
+  | 'today' // things for today: due today by default
+  | 'backlog' // short or long term ideas
+  | 'habit' // repeat daily / weekdays / weekly, grouped by routine
+  | 'recurring' // repeat weekly / monthly / quarterly / yearly (e.g. talk to someone)
+  | 'pipeline'; // research -> review -> ready -> bought
+
+export type Cadence = 'daily' | 'weekdays' | 'weekends' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+
+/** "When?" chosen at capture time */
+export type Horizon = 'today' | 'tomorrow' | 'week' | 'month' | 'long' | 'undecided';
+
+export type Routine = 'morning' | 'day' | 'evening' | 'night';
+
+export type Slot = 'morning' | 'afternoon' | 'evening';
+
+export type MissReason = 'no-plan' | 'forgot' | 'no-focus' | 'too-big' | 'not-needed';
+
+export interface Step {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface Item {
+  id: string;
+  listId: string; // 'inbox' or a list id from config
+  title: string;
+  note?: string;
+  link?: string;
+  /** Tiny first step (5 minutes) */
+  nextStep?: string;
+  horizon: Horizon;
+  /** yyyy-MM-dd */
+  due?: string;
+  /** HH:mm reminder on the due date (or daily for habits) */
+  remindAt?: string;
+  starred?: boolean;
+  /** yyyy-MM-dd the person committed to do it on (Top 3) */
+  plannedFor?: string;
+  plannedSlot?: Slot;
+  status: 'open' | 'done' | 'dropped';
+  /** pipeline stage index (buy later) */
+  stage?: number;
+  cadence?: Cadence;
+  routine?: Routine;
+  /** habit stacking: "after dinner" */
+  stackAfter?: string;
+  /** dates (yyyy-MM-dd) a habit / recurring item was done */
+  log?: string[];
+  /** times it was pushed to another day */
+  snoozes?: number;
+  /** sub-tasks (UI arrives in release 2; stored from day one) */
+  steps?: Step[];
+  /** list-specific fields (release 2), e.g. pages, budget */
+  extra?: Record<string, string | number>;
+  createdAt: string;
+  updatedAt: string;
+  doneAt?: string;
+}
+
+export type EventType = 'done' | 'habit' | 'missed' | 'dropped' | 'planned' | 'reviewed';
+
+export interface HistoryEvent {
+  id?: number;
+  date: string; // yyyy-MM-dd
+  type: EventType;
+  itemId?: string;
+  listId?: string;
+  reason?: MissReason;
+}
+
+export interface Settings {
+  name: string;
+  onboarded: boolean;
+  planTime: string; // HH:mm
+  reviewTime: string; // HH:mm
+  focusLimit: number;
+  areas: AreaId[];
+  notifications: boolean;
+  /** start/end hour of each routine */
+  routineHours: Record<Routine, [number, number]>;
+  staleDays: number;
+  lastBackupAt?: string;
+}
+
+export interface WeekNote {
+  worked?: string;
+  blocked?: string;
+  change?: string;
+  reviewed?: boolean;
+}
+
+export interface Progress {
+  points: number;
+  /** yyyy-MM-dd -> marks */
+  days: Record<string, { planned?: boolean; reviewed?: boolean; mit?: string }>;
+  /** week start (Monday, yyyy-MM-dd) -> weekly review */
+  weeks?: Record<string, WeekNote>;
+}
+
+export type Decision = 'week' | 'later' | 'drop';

@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'react';
+
+/** Tiny hash router: works on GitHub Pages and keeps the phone's back button working. */
+export type Route =
+  | { name: 'today' }
+  | { name: 'plan' }
+  | { name: 'lists'; view: 'list' | 'time' }
+  | { name: 'list'; id: string }
+  | { name: 'habits' }
+  | { name: 'review'; tab: 'today' | 'week' | 'insights' }
+  | { name: 'decide' }
+  | { name: 'settings' };
+
+export function parse(hash: string): Route {
+  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  switch (parts[0]) {
+    case 'plan':
+      return { name: 'plan' };
+    case 'lists':
+      return { name: 'lists', view: parts[1] === 'time' ? 'time' : 'list' };
+    case 'list':
+      return parts[1] ? { name: 'list', id: decodeURIComponent(parts[1]) } : { name: 'lists', view: 'list' };
+    case 'habits':
+      return { name: 'habits' };
+    case 'review':
+      return { name: 'review', tab: parts[1] === 'insights' ? 'insights' : parts[1] === 'week' ? 'week' : 'today' };
+    case 'decide':
+      return { name: 'decide' };
+    case 'settings':
+      return { name: 'settings' };
+    default:
+      return { name: 'today' };
+  }
+}
+
+export function href(r: Route): string {
+  switch (r.name) {
+    case 'today':
+      return '#/';
+    case 'lists':
+      return r.view === 'time' ? '#/lists/time' : '#/lists';
+    case 'list':
+      return `#/list/${encodeURIComponent(r.id)}`;
+    case 'review':
+      return r.tab === 'today' ? '#/review' : `#/review/${r.tab}`;
+    default:
+      return `#/${r.name}`;
+  }
+}
+
+export const go = (r: Route) => {
+  window.location.hash = href(r);
+};
+
+export function useRoute(): Route {
+  const [route, setRoute] = useState(() => parse(window.location.hash));
+  useEffect(() => {
+    const on = () => {
+      setRoute(parse(window.location.hash));
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return route;
+}

@@ -20,6 +20,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         switch (action) {
             case AlarmScheduler.ACTION_FIRE:
                 AlarmScheduler.remove(ctx, id);
+                AlarmScheduler.logFired(ctx, title, mode, intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0L));
                 AlarmScheduler.ring(ctx, id, title, body, route, mode, itemId);
                 break;
             case AlarmScheduler.ACTION_STOP:

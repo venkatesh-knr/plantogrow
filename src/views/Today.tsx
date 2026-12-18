@@ -1,3 +1,4 @@
+import { WeekStrip } from '../components/Calendar';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { ChevronDown, ChevronRight, Flame, Inbox, Settings as Cog } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -85,6 +86,8 @@ export function Today() {
           </a>
         </div>
       </header>
+
+      <WeekStrip />
 
       {isNative() && !settings.notifications && (
         <a href={href({ name: 'settings' })} className="flex items-center gap-3 rounded-2xl bg-rose-50 p-3.5 text-rose-950">

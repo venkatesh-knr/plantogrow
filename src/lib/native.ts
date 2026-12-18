@@ -3,9 +3,10 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
-import { addDays, isWeekend, startOfWeek } from 'date-fns';
+import { addDays } from 'date-fns';
 import { useStore } from '../store';
-import type { AlertMode, Item } from '../types';
+import type { AlertMode } from '../types';
+import { habitDueOn } from './calendar';
 import { fmt, isDueToday, kindOf, nextDue } from './logic';
 
 /**
@@ -36,7 +37,9 @@ interface NativeReminder {
 interface AlarmPlugin {
   schedule(o: { alarms: NativeReminder[] }): Promise<void>;
   cancelAll(): Promise<void>;
+  replaceAll(o: { alarms: NativeReminder[] }): Promise<void>;
   status(): Promise<{ count: number; next?: number }>;
+  history(): Promise<{ items: { title: string; mode: AlertMode; at: number; fired: number }[] }>;
   canUseFullScreen(): Promise<{ value: boolean }>;
   openFullScreenSettings(): Promise<void>;
   consumeRoute(): Promise<{ route?: string; done?: string[] }>;
@@ -79,16 +82,6 @@ const idOf = (key: string) => {
   return (h >>> 1) || 1;
 };
 
-function habitDueOn(h: Item, day: Date): boolean {
-  const c = h.cadence ?? 'daily';
-  if (c === 'weekdays') return !isWeekend(day);
-  if (c === 'weekends') return isWeekend(day);
-  if (c === 'weekly') {
-    const ws = fmt(startOfWeek(day, { weekStartsOn: 1 }));
-    return !(h.log ?? []).some((d) => d >= ws && d < fmt(day)) && day.getDay() === 1; // remind on Mondays
-  }
-  return true;
-}
 
 /** Everything that should ring in the next two weeks, given the current data */
 export function buildSchedule(now = new Date()): LocalNotificationSchema[] {
@@ -96,7 +89,7 @@ export function buildSchedule(now = new Date()): LocalNotificationSchema[] {
   if (!settings.onboarded) return [];
   const out: LocalNotificationSchema[] = [];
   const push = (key: string, when: Date, title: string, body: string, route: string, alert: AlertMode = 'notify', itemId?: string) => {
-    if (when.getTime() <= now.getTime() + 30_000) return;
+    if (when.getTime() <= now.getTime() + 5_000) return;
     out.push({
       id: idOf(key),
       title,
@@ -164,14 +157,16 @@ export async function syncReminders() {
     // reminders from older versions of the app were set through the notifications plugin
     const pending = await LocalNotifications.getPending();
     if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
-    await Alarm.cancelAll();
-    alarmCount = 0;
-    if (!settings.notifications) return;
     const perm = await LocalNotifications.checkPermissions();
-    if (perm.display !== 'granted') return;
+    if (!settings.notifications || perm.display !== 'granted') {
+      await Alarm.replaceAll({ alarms: [] });
+      alarmCount = 0;
+      return;
+    }
     await ensureChannel();
     const list = buildSchedule();
-    if (list.length) await Alarm.schedule({ alarms: list.map(toNative) });
+    // only what changed is touched, so a reminder due in the next minute is never lost
+    await Alarm.replaceAll({ alarms: list.map(toNative) });
     alarmCount = list.filter((n) => n.extra?.alert === 'alarm').length;
   } catch (e) {
     console.warn('Could not schedule reminders', e);
@@ -262,6 +257,27 @@ export async function openExactAlarmSetting() {
     await LocalNotifications.changeExactNotificationSetting();
   } catch {
     /* older Android: nothing to change */
+  }
+}
+
+export interface FiredReminder {
+  title: string;
+  mode: AlertMode;
+  /** when it was due (0 if unknown) */
+  at?: Date;
+  fired: Date;
+}
+
+/** The last reminders that rang on this phone, newest first */
+export async function reminderHistory(): Promise<FiredReminder[]> {
+  if (!isNative()) return [];
+  try {
+    const { items } = await Alarm.history();
+    return items
+      .map((i) => ({ title: i.title, mode: i.mode, at: i.at ? new Date(i.at) : undefined, fired: new Date(i.fired) }))
+      .reverse();
+  } catch {
+    return [];
   }
 }
 

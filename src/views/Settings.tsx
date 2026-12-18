@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Overline, Toggle, cx } from '../components/ui';
 import { ALERT_MODES, AREAS, ROUTINES, listLabel } from '../config';
 import { hourLabel } from '../lib/logic';
-import { exactAlarmsAllowed, isNative, openExactAlarmSetting, openFullScreenSetting, reminderStatus, requestNotifications, saveFile, sendTestReminder, syncReminders, type ReminderStatus } from '../lib/native';
+import { exactAlarmsAllowed, isNative, openExactAlarmSetting, openFullScreenSetting, reminderHistory, reminderStatus, type FiredReminder, requestNotifications, saveFile, sendTestReminder, syncReminders, type ReminderStatus } from '../lib/native';
 import { href } from '../lib/router';
 import { isBackupFile, useStore } from '../store';
 import type { AlertMode, AreaId, Routine } from '../types';
@@ -51,7 +51,11 @@ export function Settings() {
 
   const [exact, setExact] = useState<boolean | null>(null);
   const [status, setStatus] = useState<ReminderStatus | null>(null);
-  const refreshStatus = () => reminderStatus().then(setStatus);
+  const [fired, setFired] = useState<FiredReminder[]>([]);
+  const refreshStatus = () => {
+    reminderStatus().then(setStatus);
+    reminderHistory().then(setFired);
+  };
   useEffect(() => {
     refreshStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -226,8 +230,28 @@ export function Settings() {
         {isNative() && (
           <p className="text-[13px] leading-5 text-slate-600">
             No test reminder? Your phone's battery saver may be blocking PlanToGrow. Open Android <b>Settings → Apps → PlanToGrow</b> and set:{' '}
-            <b>Notifications</b> on (with sound and pop-up), <b>Battery</b> to <b>Unrestricted</b> / <b>Allow background activity</b>, and <b>Auto launch</b> on (if your phone has it).
+            <b>Notifications</b> on (with sound and pop-up), <b>Battery</b> to <b>Unrestricted</b> / <b>Allow background activity</b>, <b>Auto launch</b> on (if your phone has it). Also lock PlanToGrow in the recent-apps screen (pull down on its card or tap the lock), so clearing recent apps doesn't stop its reminders.
           </p>
+        )}
+        {isNative() && fired.length > 0 && (
+          <div className="flex flex-col gap-1 border-t border-slate-100 pt-3">
+            <span className="text-sm font-semibold">Recent reminders on this phone</span>
+            <ul className="flex flex-col text-[13px]">
+              {fired.slice(0, 8).map((f, k) => {
+                const late = f.at ? Math.round((f.fired.getTime() - f.at.getTime()) / 60000) : null;
+                return (
+                  <li key={k} className="flex justify-between gap-3 border-t border-slate-100 py-1.5 first:border-0">
+                    <span className="min-w-0 flex-1 truncate">{f.title}</span>
+                    <span className={late != null && late > 2 ? 'font-semibold text-amber-700' : 'text-muted'}>
+                      {f.fired.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
+                      {late == null ? '' : late > 2 ? ` · ${late} min late` : ' · on time'}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <span className="text-xs text-muted">If a reminder is missing here, the phone never woke the app for it: check the battery settings above.</span>
+          </div>
         )}
       </Card>
 

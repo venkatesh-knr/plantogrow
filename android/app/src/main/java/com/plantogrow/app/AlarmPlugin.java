@@ -57,6 +57,27 @@ public class AlarmPlugin extends Plugin {
         }
     }
 
+    /** Replace the whole schedule, changing only what differs (keeps reminders that are about to ring) */
+    @PluginMethod
+    public void replaceAll(PluginCall call) {
+        JSArray list = call.getArray("alarms");
+        if (list == null) list = new JSArray();
+        AlarmScheduler.replaceAll(getContext(), list);
+        call.resolve();
+    }
+
+    /** When recent reminders were due and when they actually rang */
+    @PluginMethod
+    public void history(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            r.put("items", new JSArray(AlarmScheduler.firedLog(getContext()).toString()));
+        } catch (JSONException e) {
+            r.put("items", new JSArray());
+        }
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void cancelAll(PluginCall call) {
         AlarmScheduler.cancelAll(getContext());

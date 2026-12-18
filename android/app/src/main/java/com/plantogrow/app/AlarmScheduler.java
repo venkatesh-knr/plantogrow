@@ -48,6 +48,7 @@ public final class AlarmScheduler {
     static final String EXTRA_ROUTE = "ptg_route";
     static final String EXTRA_MODE = "ptg_mode";
     static final String EXTRA_ITEM = "ptg_item";
+    static final String EXTRA_AT = "ptg_at";
 
     static final String MODE_NOTIFY = "notify";
     static final String MODE_LOUD = "loud";
@@ -59,6 +60,7 @@ public final class AlarmScheduler {
     private static final String PREFS = "ptg_alarms";
     private static final String KEY = "alarms";
     private static final String KEY_DONE = "done";
+    private static final String KEY_LOG = "log";
 
     private AlarmScheduler() {}
 
@@ -116,8 +118,13 @@ public final class AlarmScheduler {
     }
 
     private static PendingIntent broadcast(Context ctx, String action, int id, String title, String body, String route, String mode, String itemId) {
+        return broadcast(ctx, action, id, title, body, route, mode, itemId, 0L);
+    }
+
+    private static PendingIntent broadcast(Context ctx, String action, int id, String title, String body, String route, String mode, String itemId, long at) {
         Intent i = withExtras(new Intent(ctx, AlarmReceiver.class), id, title, body, route, mode, itemId);
         i.setAction(action);
+        if (at > 0) i.putExtra(EXTRA_AT, at);
         return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT | immutable());
     }
 
@@ -217,14 +224,10 @@ public final class AlarmScheduler {
     private static void setAlarm(Context ctx, int id, long at, String title, String body, String route, String mode, String itemId) {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        PendingIntent fire = broadcast(ctx, ACTION_FIRE, id, title, body, route, mode, itemId);
+        PendingIntent fire = broadcast(ctx, ACTION_FIRE, id, title, body, route, mode, itemId, at);
         try {
-            if (MODE_NOTIFY.equals(mode) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
-            } else {
-                // alarm-clock timing: never delayed by battery saving
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, openAppIntent(ctx, id, route)), fire);
-            }
+            // alarm-clock timing for every level: never delayed or batched by battery saving
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, openAppIntent(ctx, id, route)), fire);
         } catch (SecurityException e) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
@@ -232,6 +235,100 @@ public final class AlarmScheduler {
                 am.set(AlarmManager.RTC_WAKEUP, at, fire);
             }
         }
+    }
+
+    private static boolean same(JSONObject a, JSONObject b) {
+        return a.optLong("at") == b.optLong("at")
+            && a.optString("title").equals(b.optString("title"))
+            && a.optString("body").equals(b.optString("body"))
+            && a.optString("route").equals(b.optString("route"))
+            && a.optString("mode").equals(b.optString("mode"))
+            && a.optString("item").equals(b.optString("item"));
+    }
+
+    /**
+     * Make the phone's schedule match the app's list, touching only what changed.
+     * A reminder that is about to ring is never cancelled and set again, so none are lost
+     * while the app is open. Snoozed and test reminders stay.
+     */
+    static void replaceAll(Context ctx, JSONArray wanted) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        long now = System.currentTimeMillis();
+        java.util.HashMap<Integer, JSONObject> next = new java.util.HashMap<>();
+        for (int i = 0; i < wanted.length(); i++) {
+            JSONObject o = wanted.optJSONObject(i);
+            if (o == null) continue;
+            JSONObject n = new JSONObject();
+            try {
+                n.put("id", o.optInt("id"));
+                n.put("at", o.optLong("at"));
+                n.put("title", o.optString("title", "PlanToGrow"));
+                n.put("body", o.optString("body", ""));
+                n.put("route", o.optString("route", "#/"));
+                n.put("mode", o.optString("mode", MODE_NOTIFY));
+                n.put("item", o.optString("itemId", ""));
+                n.put("keep", false);
+            } catch (JSONException ignored) {
+                continue;
+            }
+            next.put(n.optInt("id"), n);
+        }
+        JSONArray old = load(ctx, KEY);
+        JSONArray result = new JSONArray();
+        java.util.HashSet<Integer> unchanged = new java.util.HashSet<>();
+        for (int i = 0; i < old.length(); i++) {
+            JSONObject o = old.optJSONObject(i);
+            if (o == null || o.optLong("at") <= now) continue;
+            int id = o.optInt("id");
+            if (o.optBoolean("keep", false)) {
+                result.put(o);
+                next.remove(id);
+                continue;
+            }
+            JSONObject n = next.get(id);
+            if (n != null && same(o, n)) {
+                unchanged.add(id);
+                result.put(o);
+                continue;
+            }
+            if (am != null) {
+                am.cancel(broadcast(ctx, ACTION_FIRE, id, o.optString("title"), o.optString("body"),
+                    o.optString("route"), o.optString("mode", MODE_ALARM), o.optString("item")));
+            }
+        }
+        for (JSONObject n : next.values()) {
+            if (unchanged.contains(n.optInt("id")) || n.optLong("at") <= now) continue;
+            result.put(n);
+            setAlarm(ctx, n.optInt("id"), n.optLong("at"), n.optString("title"), n.optString("body"),
+                n.optString("route"), n.optString("mode"), n.optString("item"));
+        }
+        save(ctx, KEY, result);
+    }
+
+    /** Remember when a reminder rang, for the Reminder check (last 30) */
+    static void logFired(Context ctx, String title, String mode, long at) {
+        JSONArray log = load(ctx, KEY_LOG);
+        JSONArray out = new JSONArray();
+        int start = Math.max(0, log.length() - 29);
+        for (int i = start; i < log.length(); i++) {
+            JSONObject o = log.optJSONObject(i);
+            if (o != null) out.put(o);
+        }
+        try {
+            JSONObject o = new JSONObject();
+            o.put("title", title);
+            o.put("mode", mode);
+            o.put("at", at);
+            o.put("fired", System.currentTimeMillis());
+            out.put(o);
+        } catch (JSONException ignored) {
+            // plain values
+        }
+        save(ctx, KEY_LOG, out);
+    }
+
+    static JSONArray firedLog(Context ctx) {
+        return load(ctx, KEY_LOG);
     }
 
     /** Cancel the app's regular reminders; snoozed and test ones stay */

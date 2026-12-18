@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 export type Route =
   | { name: 'today' }
   | { name: 'plan' }
-  | { name: 'lists'; view: 'list' | 'time' }
+  | { name: 'lists'; view: 'list' | 'time' | 'calendar'; date?: string }
   | { name: 'list'; id: string }
   | { name: 'habits' }
   | { name: 'review'; tab: 'today' | 'week' | 'insights' }
@@ -17,6 +17,7 @@ export function parse(hash: string): Route {
     case 'plan':
       return { name: 'plan' };
     case 'lists':
+      if (parts[1] === 'calendar') return { name: 'lists', view: 'calendar', date: /^\d{4}-\d{2}-\d{2}$/.test(parts[2] ?? '') ? parts[2] : undefined };
       return { name: 'lists', view: parts[1] === 'time' ? 'time' : 'list' };
     case 'list':
       return parts[1] ? { name: 'list', id: decodeURIComponent(parts[1]) } : { name: 'lists', view: 'list' };
@@ -38,6 +39,7 @@ export function href(r: Route): string {
     case 'today':
       return '#/';
     case 'lists':
+      if (r.view === 'calendar') return r.date ? `#/lists/calendar/${r.date}` : '#/lists/calendar';
       return r.view === 'time' ? '#/lists/time' : '#/lists';
     case 'list':
       return `#/list/${encodeURIComponent(r.id)}`;

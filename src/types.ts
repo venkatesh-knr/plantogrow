@@ -94,6 +94,14 @@ export interface Settings {
   focusAlert?: AlertMode;
   /** Matrix: due within this many days counts as urgent */
   urgentDays?: number;
+  /** bedtime "Clear your mind": quiet reminder and its time (HH:mm) */
+  nightReminder?: boolean;
+  nightTime?: string;
+  /** question ids switched off, and the person's own questions */
+  nightOff?: string[];
+  nightCustom?: { id: string; text: string }[];
+  /** which question came up on which night (last 30) */
+  nightLog?: NightAsk[];
   /** colour theme: follow the phone, or always light / dark */
   theme?: 'system' | 'light' | 'dark';
   focusLimit: number;
@@ -121,3 +129,54 @@ export interface Progress {
 }
 
 export type Decision = 'week' | 'later' | 'drop';
+
+/** 0 great, 1 good, 2 okay, 3 low, 4 hard */
+export type Mood = 0 | 1 | 2 | 3 | 4;
+
+export type NightChoice = 'tomorrow' | 'later' | 'letgo';
+
+export interface NightAsk {
+  date: string;
+  id: string;
+  skipped: boolean;
+}
+
+export interface NightRecord {
+  items: { text: string; to: NightChoice }[];
+  answers: { q: string; parts: { label: string; text: string }[] }[];
+  at: string;
+}
+
+/** One entry per day */
+export interface JournalEntry {
+  /** yyyy-MM-dd */
+  date: string;
+  mood?: Mood;
+  text?: string;
+  grateful?: string;
+  learned?: string;
+  tomorrow?: string;
+  /** written before sleep; kept folded when reading a past day */
+  night?: NightRecord;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteLine {
+  id: string;
+  text: string;
+  done: boolean;
+  /** the task made from this line */
+  itemId?: string;
+}
+
+export interface Note {
+  id: string;
+  title: string;
+  text: string;
+  tags: string[];
+  pinned: boolean;
+  lines: NoteLine[];
+  createdAt: string;
+  updatedAt: string;
+}

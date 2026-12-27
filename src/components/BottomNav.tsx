@@ -6,7 +6,7 @@ import { cx } from './ui';
 export function BottomNav({ route }: { route: Route }) {
   const openCapture = useUI((s) => s.openCapture);
   const tab = (name: string) =>
-    route.name === name || (name === 'lists' && route.name === 'list') || (name === 'today' && (route.name === 'plan' || route.name === 'focus'));
+    route.name === name || (name === 'lists' && route.name === 'list') || (name === 'today' && ['plan', 'focus', 'journal', 'notes', 'note'].includes(route.name));
   const Item = ({ to, name, label, icon }: { to: Route; name: string; label: string; icon: React.ReactNode }) => (
     <a
       href={href(to)}

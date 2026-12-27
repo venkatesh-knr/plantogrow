@@ -1,7 +1,12 @@
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { ChevronLeft, Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Card, Overline, Toggle, cx } from '../components/ui';
+import { JournalSettings } from '../components/JournalSettings';
+import { LockScreen } from '../components/Lock';
+import { Button, Card, Overline, Sheet, Toggle, cx, inputCls } from '../components/ui';
+import { useJournal } from '../journal-store';
+import { eraseEverything, makeBackup, restoreBackup, type FullBackup } from '../lib/backup';
+import { isLocked, useLock } from '../lib/lock';
 import { ALERT_MODES, AREAS, ROUTINES, listLabel } from '../config';
 import { hourLabel } from '../lib/logic';
 import { exactAlarmsAllowed, isNative, openExactAlarmSetting, openFullScreenSetting, reminderHistory, reminderStatus, type FiredReminder, requestNotifications, saveFile, sendTestReminder, syncReminders, type ReminderStatus } from '../lib/native';
@@ -16,18 +21,36 @@ const csvCell = (v: unknown) => {
 };
 
 export function Settings() {
-  const { settings, updateSettings, exportData, importData, eraseAll, items } = useStore();
+  const { settings, updateSettings, items } = useStore();
+  const entries = useJournal((s) => s.entries);
+  const hasLock = useLock((s) => !!s.config);
+  const locked = useLock(isLocked);
+  const [askPw, setAskPw] = useState(false);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [working, setWorking] = useState(false);
   const say = useUI((s) => s.say);
   const fileRef = useRef<HTMLInputElement>(null);
   const [eraseStep, setEraseStep] = useState(0);
-  const [pending, setPending] = useState<{ name: string; count: number; data: unknown } | null>(null);
+  const [pending, setPending] = useState<{ name: string; count: number; data: FullBackup } | null>(null);
 
-  const backup = () => {
-    const data = exportData();
+  const backup = async (journal: Parameters<typeof makeBackup>[0]) => {
+    setWorking(true);
+    const data = await makeBackup(journal);
+    setWorking(false);
+    closePw();
     void saveFile(`plantogrow-backup-${data.exportedAt.slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json');
     updateSettings({ lastBackupAt: new Date().toISOString() });
     say('Backup downloaded');
   };
+
+  const closePw = () => {
+    setAskPw(false);
+    setPw('');
+    setPw2('');
+  };
+  // a locked journal never goes into a backup as readable text
+  const startBackup = () => (hasLock && entries.length ? setAskPw(true) : void backup({ mode: 'plain' }));
 
   const csv = () => {
     const head = ['title', 'list', 'status', 'when', 'due', 'important', 'first_step', 'note', 'link', 'created', 'done'];
@@ -42,6 +65,7 @@ export function Settings() {
     try {
       const data = JSON.parse(await f.text());
       if (!isBackupFile(data)) throw new Error();
+      setPw('');
       setPending({ name: f.name, count: data.items.length, data });
     } catch {
       say("That file isn't a PlanToGrow backup.");
@@ -203,6 +227,8 @@ export function Settings() {
           : 'In the web version, reminders show only while the app is open. Install the Android app for reminders when it is closed.'}
       </p>
 
+      <JournalSettings />
+
       <Overline>Reminder check</Overline>
       <Card className="flex flex-col gap-3 p-4">
         {status && (
@@ -354,7 +380,7 @@ export function Settings() {
         </span>
       </div>
       <Card className="flex flex-col px-4">
-        <button className={cx(row, 'font-semibold text-brand')} onClick={backup}>
+        <button className={cx(row, 'font-semibold text-brand')} onClick={startBackup}>
           Download backup (JSON)
         </button>
         <button className={row} onClick={() => fileRef.current?.click()}>
@@ -369,23 +395,69 @@ export function Settings() {
         </button>
       </Card>
 
+      <Sheet open={askPw} onClose={closePw} title="Back up your journal">
+        {locked ? (
+          <LockScreen />
+        ) : (
+          <div className="flex flex-col gap-3 pb-2">
+            <p className="text-sm leading-6 text-slate-700">
+              Your journal is locked, so it goes into the backup encrypted. Choose a password. You need it to restore the journal, and <b>nobody can recover it for you</b>. Lists and notes in the backup stay readable.
+            </p>
+            <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="Password" placeholder="Password, at least 8 characters" className={inputCls} />
+            <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-label="Same password again" placeholder="Same password again" className={inputCls} />
+            {pw2 && pw !== pw2 && <span className="text-sm text-rose-700">The two passwords are different.</span>}
+            <Button disabled={working || pw.length < 8 || pw !== pw2} onClick={() => void backup({ mode: 'sealed', password: pw })}>
+              {working ? 'Encrypting…' : 'Download backup'}
+            </Button>
+            <button className="min-h-11 text-sm font-semibold text-brand" onClick={() => void backup({ mode: 'leave-out' })}>
+              Leave the journal out
+            </button>
+          </div>
+        )}
+      </Sheet>
+
       {pending && (
         <Card className="flex flex-col gap-3 border-2 border-amber-300 p-4">
           <span className="text-[15px]">
             Restore <b>{pending.name}</b> with {pending.count} items? This replaces everything currently in the app.
+            {!pending.data.journal && !pending.data.journalSealed && entries.length > 0 && ' It has no journal, so the journal on this device stays as it is.'}
           </span>
+          {pending.data.journalSealed && (
+            <div className="flex flex-col gap-2">
+              <input type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="Journal password" placeholder="Password for the journal in this backup" className={inputCls} />
+              <button
+                className="min-h-11 text-left text-[13px] font-semibold text-brand"
+                onClick={async () => {
+                  await restoreBackup(pending.data);
+                  setPending(null);
+                  setPw('');
+                  say('Restored without the journal');
+                }}
+              >
+                I don’t have it: restore everything else
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => setPending(null)}>
               Cancel
             </Button>
             <Button
+              disabled={working || (!!pending.data.journalSealed && !pw)}
               onClick={async () => {
-                await importData(pending.data as never);
-                setPending(null);
-                say('Backup restored');
+                setWorking(true);
+                try {
+                  await restoreBackup(pending.data, pw || undefined);
+                  setPending(null);
+                  setPw('');
+                  say('Backup restored');
+                } catch {
+                  say(pending.data.journalSealed ? 'That password does not open the journal. Nothing was changed.' : 'This backup could not be read.');
+                }
+                setWorking(false);
               }}
             >
-              Replace and restore
+              {working ? 'Restoring…' : 'Replace and restore'}
             </Button>
           </div>
         </Card>
@@ -394,7 +466,7 @@ export function Settings() {
       {eraseStep > 0 && (
         <Card className="flex flex-col gap-3 border-2 border-rose-300 p-4">
           <span className="text-[15px]">
-            Erase all lists, habits and history from this device? <b>This can't be undone.</b> Download a backup first if you might want it back.
+            Erase all lists, habits, notes, journal and history from this device? <b>This can't be undone.</b> Download a backup first if you might want it back.
           </span>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => setEraseStep(0)}>
@@ -403,7 +475,7 @@ export function Settings() {
             <Button
               variant="danger"
               onClick={async () => {
-                await eraseAll();
+                await eraseEverything();
                 setEraseStep(0);
               }}
             >

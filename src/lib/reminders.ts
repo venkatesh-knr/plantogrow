@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useStore } from '../store';
 import { useUI } from '../ui-store';
 import { isDueToday, isRepeating, today } from './logic';
-import { isNative } from './native';
+import { NIGHT_TIME, isNative } from './native';
 
 /**
  * Reminders while the app is open (or installed and running in the background
@@ -56,6 +56,9 @@ export function useReminders() {
       };
       if (now >= settings.planTime && !progress.days[t]?.planned) fire('plan', 'Plan your day', 'Pick your top 3 for today. 2 minutes.');
       if (now >= settings.reviewTime && !progress.days[t]?.reviewed) fire('review', 'Evening review', 'How did today go? 1 minute.');
+      const night = settings.nightTime ?? NIGHT_TIME;
+      if (settings.nightReminder && night >= '04:00' && now >= night && !settings.nightLog?.some((n) => n.date === t))
+        fire('night', 'Clear your mind', 'Put down what is still going round. 3 minutes.');
       for (const i of items) {
         if (!i.remindAt || i.status !== 'open' || now < i.remindAt) continue;
         const due = isRepeating(i) ? isDueToday(i) && !(i.log ?? []).includes(t) : i.due === t || i.plannedFor === t;

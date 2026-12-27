@@ -78,6 +78,17 @@ public class AlarmPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** on: hide this screen from recent apps and screenshots */
+    @PluginMethod
+    public void setSecure(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            call.resolve();
+        });
+    }
+
     /** ids: [number] */
     @PluginMethod
     public void cancel(PluginCall call) {

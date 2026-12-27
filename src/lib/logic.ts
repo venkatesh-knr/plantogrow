@@ -17,6 +17,10 @@ import type { Cadence, HistoryEvent, Horizon, Item, Routine, Settings } from '..
 export const fmt = (d: Date) => format(d, 'yyyy-MM-dd');
 export const today = (now = new Date()) => fmt(now);
 export const tomorrow = (now = new Date()) => fmt(addDays(now, 1));
+/** the day after a yyyy-MM-dd date */
+export const dayAfter = (d: string) => fmt(addDays(parseISO(d), 1));
+/** The day an evening belongs to: until 4 am it is still "tonight" */
+export const nightDay = (now = new Date()) => fmt(now.getHours() < 4 ? addDays(now, -1) : now);
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 export const kindOf = (item: Pick<Item, 'listId'>) => listById(item.listId).kind;

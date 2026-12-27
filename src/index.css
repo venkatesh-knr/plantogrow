@@ -164,3 +164,25 @@
 :root[data-theme='dark'] :is(.border-rose-200, .border-rose-300) { border-color: #6b2a33; }
 :root[data-theme='dark'] .border-amber-300 { border-color: #6b5320; }
 :root[data-theme='dark'] :is(.ring-indigo-100, .ring-indigo-300) { --tw-ring-color: #2b6b55; }
+
+/* journal moods */
+.mood-0 { color: #0b7d63; }
+.mood-bg-0 { background-color: #0b7d63; }
+.mood-1 { color: #3f8f61; }
+.mood-bg-1 { background-color: #3f8f61; }
+.mood-2 { color: #b45309; }
+.mood-bg-2 { background-color: #b45309; }
+.mood-3 { color: #4a6f98; }
+.mood-bg-3 { background-color: #4a6f98; }
+.mood-4 { color: #7c5c99; }
+.mood-bg-4 { background-color: #7c5c99; }
+:root[data-theme='dark'] .mood-0 { color: #3cc39f; }
+:root[data-theme='dark'] .mood-bg-0 { background-color: #3cc39f; }
+:root[data-theme='dark'] .mood-1 { color: #86cf9f; }
+:root[data-theme='dark'] .mood-bg-1 { background-color: #86cf9f; }
+:root[data-theme='dark'] .mood-2 { color: #f0b35a; }
+:root[data-theme='dark'] .mood-bg-2 { background-color: #f0b35a; }
+:root[data-theme='dark'] .mood-3 { color: #92b6de; }
+:root[data-theme='dark'] .mood-bg-3 { background-color: #92b6de; }
+:root[data-theme='dark'] .mood-4 { color: #c3a3e0; }
+:root[data-theme='dark'] .mood-bg-4 { background-color: #c3a3e0; }

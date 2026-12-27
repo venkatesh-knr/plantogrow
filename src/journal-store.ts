@@ -1,0 +1,137 @@
+import { create } from 'zustand';
+import { db } from './lib/db';
+import { addAsk } from './lib/night';
+import { dayAfter, uid } from './lib/logic';
+import { useStore } from './store';
+import type { JournalEntry, NightChoice, Note, NoteLine } from './types';
+
+export interface NightInput {
+  day: string;
+  items: { text: string; to: NightChoice; itemId?: string }[];
+  questionId: string;
+  question: string;
+  parts: { label: string; text: string }[];
+  action?: string;
+  actionTomorrow?: boolean;
+}
+
+interface State {
+  loaded: boolean;
+  entries: JournalEntry[];
+  notes: Note[];
+  load: () => Promise<void>;
+  saveEntry: (date: string, patch: Partial<Omit<JournalEntry, 'date' | 'createdAt'>>) => Promise<void>;
+  deleteEntry: (date: string) => Promise<void>;
+  /** Gives every line a place to go and keeps the text in the journal */
+  finishNight: (n: NightInput) => Promise<{ tomorrow: number; later: number; letgo: number }>;
+  addNote: (n: Partial<Note>) => Promise<Note>;
+  updateNote: (id: string, patch: Partial<Note>) => Promise<void>;
+  deleteNote: (id: string) => Promise<void>;
+  replaceAll: (d: { entries?: JournalEntry[]; notes?: Note[] }) => Promise<void>;
+  clear: () => Promise<void>;
+}
+
+const now = () => new Date().toISOString();
+
+export const hasDay = (e?: JournalEntry) => !!e && (e.mood !== undefined || !!(e.text || e.grateful || e.learned || e.tomorrow));
+const isEmpty = (e: JournalEntry) => !hasDay(e) && !e.night;
+
+/** A line made into a task follows that task */
+export function lineDone(l: NoteLine, items: { id: string; status: string }[]): boolean {
+  const it = l.itemId ? items.find((i) => i.id === l.itemId) : undefined;
+  return it ? it.status === 'done' : l.done;
+}
+
+export const noteTitle = (n: Note) => n.title.trim() || n.text.trim().split('\n')[0]?.slice(0, 60) || n.lines.find((l) => l.text.trim())?.text || 'Untitled note';
+
+const byPinThenTime = (a: Note, b: Note) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt);
+
+export const useJournal = create<State>((set, get) => ({
+  loaded: false,
+  entries: [],
+  notes: [],
+
+  load: async () => {
+    const [entries, notes] = await Promise.all([db.journal.orderBy('date').toArray(), db.notes.toArray()]);
+    set({ entries, notes: notes.sort(byPinThenTime), loaded: true });
+  },
+
+  saveEntry: async (date, patch) => {
+    const old = get().entries.find((e) => e.date === date);
+    const next: JournalEntry = { ...(old ?? { createdAt: now() }), ...patch, date, updatedAt: now() } as JournalEntry;
+    if (isEmpty(next)) return old ? get().deleteEntry(date) : undefined;
+    set({ entries: [...get().entries.filter((e) => e.date !== date), next].sort((a, b) => a.date.localeCompare(b.date)) });
+    await db.journal.put(next);
+  },
+
+  deleteEntry: async (date) => {
+    set({ entries: get().entries.filter((e) => e.date !== date) });
+    await db.journal.delete(date);
+  },
+
+  finishNight: async (n) => {
+    const main = useStore.getState();
+    const count = { tomorrow: 0, later: 0, letgo: 0 };
+    const tm = dayAfter(n.day);
+    for (const i of n.items) {
+      count[i.to]++;
+      if (i.itemId) await main.settleItem(i.itemId, i.to, n.day);
+      else if (i.to === 'tomorrow') await main.addItem({ title: i.text, listId: 'do-today', horizon: 'tomorrow', due: tm });
+      else if (i.to === 'later') await main.addItem({ title: i.text, listId: 'inbox', horizon: 'undecided' });
+    }
+    const action = n.action?.trim();
+    if (action && n.actionTomorrow) {
+      await main.addItem({ title: action, listId: 'do-today', horizon: 'tomorrow', due: tm });
+      count.tomorrow++;
+    }
+    const parts = [...n.parts, ...(action ? [{ label: 'One small thing I can do', text: action }] : [])].filter((p) => p.text.trim());
+    if (n.items.length || parts.length) {
+      const old = get().entries.find((e) => e.date === n.day)?.night;
+      await get().saveEntry(n.day, {
+        night: {
+          items: [...(old?.items ?? []), ...n.items.map(({ text, to }) => ({ text, to }))],
+          answers: [...(old?.answers ?? []), ...(parts.length ? [{ q: n.question, parts }] : [])],
+          at: now(),
+        },
+      });
+    }
+    await main.updateSettings({ nightLog: addAsk(useStore.getState().settings.nightLog, { date: n.day, id: n.questionId, skipped: !parts.length }) });
+    return count;
+  },
+
+  addNote: async (n) => {
+    const note: Note = { title: '', text: '', tags: [], pinned: false, lines: [], ...n, id: uid(), createdAt: now(), updatedAt: now() };
+    set({ notes: [note, ...get().notes].sort(byPinThenTime) });
+    await db.notes.put(note);
+    return note;
+  },
+
+  updateNote: async (id, patch) => {
+    const old = get().notes.find((x) => x.id === id);
+    if (!old) return;
+    const next = { ...old, ...patch, updatedAt: now() };
+    set({ notes: get().notes.map((x) => (x.id === id ? next : x)).sort(byPinThenTime) });
+    await db.notes.put(next);
+  },
+
+  deleteNote: async (id) => {
+    set({ notes: get().notes.filter((x) => x.id !== id) });
+    await db.notes.delete(id);
+  },
+
+  replaceAll: async ({ entries, notes }) => {
+    await db.transaction('rw', db.journal, db.notes, async () => {
+      if (entries) {
+        await db.journal.clear();
+        await db.journal.bulkPut(entries);
+      }
+      if (notes) {
+        await db.notes.clear();
+        await db.notes.bulkPut(notes);
+      }
+    });
+    await get().load();
+  },
+
+  clear: () => get().replaceAll({ entries: [], notes: [] }),
+}));

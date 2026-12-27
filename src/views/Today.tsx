@@ -1,6 +1,7 @@
 import { WeekStrip } from '../components/Calendar';
+import { JournalCard, PinnedNotes } from '../components/JournalCards';
 import { addDays, format, startOfWeek } from 'date-fns';
-import { ChevronDown, ChevronRight, Flame, Inbox, Settings as Cog, Timer } from 'lucide-react';
+import { ChevronDown, ChevronRight, Flame, Inbox, NotebookPen, Settings as Cog, Timer } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ItemRow } from '../components/ItemRow';
 import { Card, CheckButton, ProgressBar, SectionTitle, cx } from '../components/ui';
@@ -35,6 +36,8 @@ export function Today() {
   const [showOther, setShowOther] = useState(false);
   const now = new Date();
   const t = today(now);
+  // from 5 pm until 4 am the journal card moves up
+  const evening = now.getHours() >= 17 || now.getHours() < 4;
 
   const d = useMemo(() => {
     const open = items.filter((i) => i.status === 'open');
@@ -76,11 +79,9 @@ export function Today() {
             </span>
           </span>
           <div className="flex flex-none items-center gap-2">
-            <span className="flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-2 text-[13px] font-semibold text-streak" title="Days in a row with something done">
-              <Flame size={15} aria-hidden="true" />
-              {streakDays}
-              <span className="sr-only"> day streak</span>
-            </span>
+            <a href={href({ name: 'journal', view: 'past' })} aria-label="Journal and notes" className="grid h-10 w-10 place-items-center rounded-xl bg-white text-brand">
+              <NotebookPen size={20} />
+            </a>
             <a href={href({ name: 'focus' })} aria-label="Focus timer" className="grid h-10 w-10 place-items-center rounded-xl bg-white text-brand">
               <Timer size={20} />
             </a>
@@ -90,7 +91,14 @@ export function Today() {
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[13px] font-medium text-muted">{format(now, 'EEEE, d MMMM')}</span>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[13px] font-medium text-muted">{format(now, 'EEEE, d MMMM')}</span>
+            <span className="flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-[13px] font-semibold text-streak" title="Days in a row with something done">
+              <Flame size={15} aria-hidden="true" />
+              {streakDays}
+              <span className="sr-only"> day streak</span>
+            </span>
+          </div>
           <h1 className="font-display text-[28px] font-semibold leading-tight">
             {greeting(now)}
             {settings.name ? `, ${settings.name}` : ''}
@@ -182,6 +190,8 @@ export function Today() {
           ))}
         </section>
       )}
+
+      {evening && <JournalCard />}
 
       {d.other.length > 0 && (
         <section className="flex flex-col gap-2.5">
@@ -291,6 +301,8 @@ export function Today() {
         </section>
       )}
 
+      <PinnedNotes />
+
       {d.upcoming.length > 0 && (
         <section className="flex flex-col gap-2.5">
           <SectionTitle>Coming up</SectionTitle>
@@ -304,6 +316,8 @@ export function Today() {
           </Card>
         </section>
       )}
+
+      {!evening && <JournalCard />}
 
       {d.stale.length > 0 && (
         <a href={href({ name: 'decide' })} className="flex items-center gap-3 rounded-2xl bg-orange-50 p-3.5 text-orange-950">

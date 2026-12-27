@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { DEFAULT_SETTINGS, PIPELINE_STAGES, POINTS, listById } from './config';
 import { db } from './lib/db';
-import { doneOn, dueForHorizon, isRepeating, kindOf, today, tomorrow, uid } from './lib/logic';
-import type { Decision, HistoryEvent, Horizon, Item, MissReason, Progress, Settings, Slot, Step, WeekNote } from './types';
+import { dayAfter, doneOn, dueForHorizon, isRepeating, kindOf, today, tomorrow, uid } from './lib/logic';
+import type { Decision, HistoryEvent, Horizon, Item, MissReason, NightChoice, Progress, Settings, Slot, Step, WeekNote } from './types';
 
 export type NewItem = Partial<Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'status'>> & { title: string };
 
@@ -48,6 +48,8 @@ interface State {
   reviewItem: (id: string, action: ReviewAction, reason?: MissReason, nextStep?: string) => Promise<void>;
   closeDay: (mit?: string) => Promise<void>;
   logFocus: (minutes: number, itemId?: string) => Promise<void>;
+  /** bedtime: give an unfinished item of `day` a place to go */
+  settleItem: (id: string, to: NightChoice, day: string) => Promise<void>;
 
   exportData: () => BackupFile;
   importData: (data: BackupFile) => Promise<void>;
@@ -359,6 +361,21 @@ export const useStore = create<State>((set, get) => {
       }
       await putItem(moved);
       await pushEvent({ date, type: 'missed', itemId: id, listId: item.listId, reason });
+    },
+
+    settleItem: async (id, to, day) => {
+      const item = get().items.find((i) => i.id === id);
+      if (!item || item.status !== 'open' || isRepeating(item)) return;
+      const next = dayAfter(day);
+      const wasPlanned = !!item.plannedFor && item.plannedFor <= day;
+      const patch: Partial<Item> =
+        to === 'tomorrow'
+          ? { due: next, horizon: 'tomorrow', plannedFor: wasPlanned ? next : item.plannedFor, plannedSlot: undefined, snoozes: (item.snoozes ?? 0) + 1 }
+          : to === 'later'
+            ? { due: undefined, plannedFor: undefined, plannedSlot: undefined, horizon: ['today', 'tomorrow'].includes(item.horizon) ? 'week' : item.horizon }
+            : { status: 'dropped', plannedFor: undefined };
+      await putItem({ ...item, ...patch, updatedAt: now() });
+      if (wasPlanned) await pushEvent({ date: item.plannedFor!, type: 'missed', itemId: id, listId: item.listId });
     },
 
     logFocus: async (minutes, itemId) => {

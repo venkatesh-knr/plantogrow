@@ -52,6 +52,8 @@ public final class AlarmScheduler {
 
     static final String MODE_NOTIFY = "notify";
     static final String MODE_LOUD = "loud";
+    static final String MODE_QUIET = "quiet";
+    static final String CHANNEL_QUIET = "ptg_quiet";
     static final String MODE_ALARM = "alarm";
 
     static final long SNOOZE_MS = 10L * 60L * 1000L;
@@ -82,6 +84,13 @@ public final class AlarmScheduler {
         notify.enableVibration(true);
         notify.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(notify);
+
+        // Bedtime: no sound, no vibration
+        NotificationChannel quiet = new NotificationChannel(CHANNEL_QUIET, "Bedtime", NotificationManager.IMPORTANCE_DEFAULT);
+        quiet.setDescription("Clear your mind before sleep, without sound");
+        quiet.setSound(null, null);
+        quiet.enableVibration(false);
+        nm.createNotificationChannel(quiet);
 
         // Loud and alarm: silent channels, the sound comes from AlarmSoundService
         NotificationChannel loud = new NotificationChannel(CHANNEL_LOUD, "Loud reminders", NotificationManager.IMPORTANCE_HIGH);
@@ -392,7 +401,8 @@ public final class AlarmScheduler {
     static Notification build(Context ctx, int id, String title, String body, String route, String mode, String itemId) {
         boolean alarm = MODE_ALARM.equals(mode);
         boolean loud = MODE_LOUD.equals(mode);
-        String channel = alarm ? CHANNEL_ALARM : loud ? CHANNEL_LOUD : CHANNEL_NOTIFY;
+        boolean quiet = MODE_QUIET.equals(mode);
+        String channel = alarm ? CHANNEL_ALARM : loud ? CHANNEL_LOUD : quiet ? CHANNEL_QUIET : CHANNEL_NOTIFY;
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_notify)
@@ -413,7 +423,8 @@ public final class AlarmScheduler {
                 .addAction(0, "Stop", broadcast(ctx, ACTION_STOP, id, title, body, route, mode, itemId));
         } else {
             b.setContentIntent(openAppIntent(ctx, id, route));
-            if (!loud) b.setDefaults(NotificationCompat.DEFAULT_ALL);
+            if (quiet) b.setSilent(true);
+            else if (!loud) b.setDefaults(NotificationCompat.DEFAULT_ALL);
             if (itemId != null && !itemId.isEmpty()) {
                 b.addAction(0, "Done", broadcast(ctx, ACTION_DONE, id, title, body, route, mode, itemId));
             }

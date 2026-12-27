@@ -1,11 +1,14 @@
 import { addDays, endOfMonth, endOfWeek, format, parseISO } from 'date-fns';
 import { CalendarPlus, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ALERT_MODES, AREAS, HORIZONS, ROUTINES, listById, listLabel, listsOfArea } from '../config';
-import { fmt, today } from '../lib/logic';
+import { fmt, nightDay, today } from '../lib/logic';
 import { isNative } from '../lib/native';
 import { useStore, type NewItem } from '../store';
 import type { AlertMode, AreaId, Horizon, Routine } from '../types';
+import { useJournal } from '../journal-store';
+import { go } from '../lib/router';
+import { noteTags } from '../lib/tags';
 import { useUI } from '../ui-store';
 import { Button, Chip, Sheet, Toggle, cx, inputCls } from './ui';
 
@@ -39,6 +42,7 @@ export function CaptureSheet() {
   const addItem = useStore((s) => s.addItem);
   const areas = useStore((s) => s.settings.areas);
 
+  const [mode, setMode] = useState<'task' | 'note'>('task');
   const [title, setTitle] = useState('');
   const [area, setArea] = useState<Pick>(null);
   const [listId, setListId] = useState<string | undefined>();
@@ -57,6 +61,7 @@ export function CaptureSheet() {
   useEffect(() => {
     if (!capture) return;
     const p = capture.preset ?? {};
+    setMode('task');
     setTitle(p.title ?? '');
     setStarred(!!p.starred);
     setRemindAt('');
@@ -127,6 +132,29 @@ export function CaptureSheet() {
 
   const sub = area && area !== 'habit' ? listsOfArea(area).filter((l) => l.kind !== 'habit') : [];
 
+  // a preset means it was opened from a list or a day: stay with a task
+  const tabs = !capture?.preset && (
+    <div role="group" aria-label="What to add" className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-200/70 p-1">
+      {(['task', 'note', 'journal'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          onClick={() => {
+            if (m !== 'journal') return setMode(m);
+            closeCapture();
+            go({ name: 'journal', view: 'write', date: nightDay() });
+          }}
+          className={cx('min-h-10 rounded-lg text-sm', mode === m ? 'bg-white font-bold shadow-sm' : 'font-medium text-slate-600')}
+        >
+          {m === 'task' ? 'Task' : m === 'note' ? 'Note' : 'Journal'}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === 'note') return <NoteCapture open={!!capture} title={title} tabs={tabs} onClose={closeCapture} />;
+
   return (
     <Sheet
       open={!!capture}
@@ -143,6 +171,7 @@ export function CaptureSheet() {
         </div>
       }
     >
+      {tabs}
       <form
         className="flex flex-col gap-5"
         onSubmit={(e) => {
@@ -293,6 +322,59 @@ export function CaptureSheet() {
         </div>
         <button type="submit" hidden />
       </form>
+    </Sheet>
+  );
+}
+
+function NoteCapture({ open, title: start, tabs, onClose }: { open: boolean; title: string; tabs: ReactNode; onClose: () => void }) {
+  const { notes, addNote } = useJournal();
+  const say = useUI((s) => s.say);
+  const [title, setTitle] = useState(start);
+  const [text, setText] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
+  const empty = !title.trim() && !text.trim();
+  const save = async (then: 'close' | 'open') => {
+    const n = await addNote({ title: title.trim(), text: text.trim(), tags });
+    onClose();
+    if (then === 'open') go({ name: 'note', id: n.id });
+    else say('Note saved');
+  };
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Add a note"
+      footer={
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button variant="secondary" onClick={() => void save('open')}>
+            Add checklist
+          </Button>
+          <Button disabled={empty} onClick={() => void save('close')}>
+            Save
+          </Button>
+        </div>
+      }
+    >
+      {tabs}
+      <div className="flex flex-col gap-3">
+        <input aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" className={cx(inputCls, 'h-13 text-[17px]')} />
+        <textarea
+          autoFocus
+          aria-label="Note"
+          rows={5}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Write anything"
+          className="w-full resize-none rounded-xl border border-line bg-white px-3 py-2.5 text-base leading-6 outline-none focus:border-brand"
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {noteTags(notes).map((t) => (
+            <Chip key={t} active={tags.includes(t)} onClick={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])}>
+              {t}
+            </Chip>
+          ))}
+        </div>
+      </div>
     </Sheet>
   );
 }

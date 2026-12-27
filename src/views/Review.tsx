@@ -2,6 +2,7 @@ import { addDays, startOfMonth, startOfWeek } from 'date-fns';
 import { Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, Card, ListTag, Overline, ProgressBar, cx, inputCls } from '../components/ui';
+import { AfterReview } from '../components/JournalCards';
 import { AREAS, MISS_REASONS, POINTS, ROUTINES, listById } from '../config';
 import { activeStreak, fmt, followThrough, isCarriedOver, isRepeating, kindOf, levelFor, streak, suggestionScore, today, weekStart } from '../lib/logic';
 import { fmtMinutes } from '../lib/focus';
@@ -127,9 +128,12 @@ function EveningReview() {
       )}
 
       {closed ? (
+        <>
         <Card className="p-4 text-center text-[15px]">
           <b>Day closed.</b> Rest well. {progress.days[t]?.mit ? `Tomorrow starts with: ${progress.days[t]?.mit}` : ''}
         </Card>
+          <AfterReview />
+        </>
       ) : (
         <>
           <Card className="flex flex-col gap-2.5 p-4">

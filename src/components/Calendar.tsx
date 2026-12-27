@@ -8,6 +8,7 @@ import { href } from '../lib/router';
 import { useStore } from '../store';
 import type { AlertMode } from '../types';
 import { useUI } from '../ui-store';
+import { JournalPeek } from './JournalCards';
 import { Card, CheckButton, Overline, cx } from './ui';
 
 const TONE_BAR = {
@@ -168,6 +169,7 @@ export function DayPanel({ date }: { date: string }) {
             </span>
           </span>
         </section>
+        <JournalPeek date={date} />
         {p.done.length > 0 && (
           <Card className="flex flex-col px-3.5 py-2">
             <Overline className="py-1.5 text-brand-dark">Done · {p.done.length}</Overline>

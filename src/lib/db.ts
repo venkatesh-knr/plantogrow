@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { HistoryEvent, Item } from '../types';
+import type { HistoryEvent, Item, JournalEntry, Note } from '../types';
 
 interface KV {
   key: string;
@@ -15,6 +15,8 @@ export class PADatabase extends Dexie {
   items!: EntityTable<Item, 'id'>;
   events!: EntityTable<HistoryEvent, 'id'>;
   kv!: EntityTable<KV, 'key'>;
+  journal!: EntityTable<JournalEntry, 'date'>;
+  notes!: EntityTable<Note, 'id'>;
 
   constructor(name = 'personal-assist') {
     super(name);
@@ -23,6 +25,8 @@ export class PADatabase extends Dexie {
       events: '++id, date, type, itemId',
       kv: 'key',
     });
+    // journal and notes; existing tables are carried forward unchanged
+    this.version(2).stores({ journal: 'date', notes: 'id, updatedAt' });
   }
 }
 

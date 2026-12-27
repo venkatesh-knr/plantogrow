@@ -33,6 +33,8 @@ export default defineConfig({
     }),
   ],
   test: {
+    // this package's files import each other without extensions, which plain Node refuses
+    server: { deps: { inline: ['@aparajita/capacitor-biometric-auth'] } },
     environment: 'node',
     setupFiles: ['./src/test-setup.ts'],
   },

@@ -7,10 +7,15 @@ export type Route =
   | { name: 'lists'; view: 'list' | 'time' | 'calendar' | 'matrix'; date?: string }
   | { name: 'focus'; itemId?: string }
   | { name: 'list'; id: string }
+  | { name: 'journal'; view: 'past' | 'write' | 'day' | 'night'; date?: string }
+  | { name: 'notes' }
+  | { name: 'note'; id: string }
   | { name: 'habits' }
   | { name: 'review'; tab: 'today' | 'week' | 'insights' }
   | { name: 'decide' }
   | { name: 'settings' };
+
+const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? '');
 
 export function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -24,6 +29,17 @@ export function parse(hash: string): Route {
       return { name: 'focus', itemId: parts[1] ? decodeURIComponent(parts[1]) : undefined };
     case 'list':
       return parts[1] ? { name: 'list', id: decodeURIComponent(parts[1]) } : { name: 'lists', view: 'list' };
+    case 'journal': {
+      const date = isDate(parts[2]) ? parts[2] : undefined;
+      if (parts[1] === 'write') return { name: 'journal', view: 'write', date };
+      if (parts[1] === 'day' && date) return { name: 'journal', view: 'day', date };
+      if (parts[1] === 'night') return { name: 'journal', view: 'night' };
+      return { name: 'journal', view: 'past' };
+    }
+    case 'notes':
+      return { name: 'notes' };
+    case 'note':
+      return parts[1] ? { name: 'note', id: decodeURIComponent(parts[1]) } : { name: 'notes' };
     case 'habits':
       return { name: 'habits' };
     case 'review':
@@ -48,6 +64,10 @@ export function href(r: Route): string {
       return r.itemId ? `#/focus/${encodeURIComponent(r.itemId)}` : '#/focus';
     case 'list':
       return `#/list/${encodeURIComponent(r.id)}`;
+    case 'journal':
+      return r.view === 'past' ? '#/journal' : `#/journal/${r.view}${r.date ? `/${r.date}` : ''}`;
+    case 'note':
+      return `#/note/${encodeURIComponent(r.id)}`;
     case 'review':
       return r.tab === 'today' ? '#/review' : `#/review/${r.tab}`;
     default:

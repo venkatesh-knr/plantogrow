@@ -36,6 +36,13 @@
 - Android reminders are scheduled on the phone itself; nothing is sent anywhere. Open the app at least once every two weeks to keep them scheduled.
 - Planned later: app lock (PIN), encrypted backup, sync between devices.
 
+## Journal, notes and "Clear your mind"
+
+- One journal entry per day (`journal` table), notes (`notes` table), both in the same on-device database.
+- Bedtime questions and closing phrases live in `src/lib/night.ts`.
+- The journal lock (`src/lib/lock.ts`) stores a salted hash of the PIN, never the PIN, and leaves it out of backups. It keeps people out of the journal screens; it does not encrypt the data on the phone.
+- With the lock on, the journal goes into backups encrypted (AES-256-GCM) with a password you choose. Nobody can recover that password.
+
 ## Security
 
 What the app itself does:

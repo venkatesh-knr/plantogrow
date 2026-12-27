@@ -15,6 +15,7 @@ import { fmt, isDueToday, kindOf, nextDue } from './logic';
  */
 export const isNative = () => Capacitor.isNativePlatform();
 
+export const NIGHT_TIME = '22:15';
 const DAYS_AHEAD = 14;
 const CHANNEL = 'reminders';
 /** Created by the app's own Android code (AlarmPlugin): alarm sound + long vibration */
@@ -30,7 +31,7 @@ interface NativeReminder {
   title: string;
   body: string;
   route: string;
-  mode: AlertMode;
+  mode: AlertMode | 'quiet';
   itemId?: string;
   keep?: boolean;
 }
@@ -43,11 +44,12 @@ interface AlarmPlugin {
   history(): Promise<{ items: { title: string; mode: AlertMode; at: number; fired: number }[] }>;
   canUseFullScreen(): Promise<{ value: boolean }>;
   openFullScreenSettings(): Promise<void>;
+  setSecure(o: { on: boolean }): Promise<void>;
   consumeRoute(): Promise<{ route?: string; done?: string[] }>;
 }
 const Alarm = registerPlugin<AlarmPlugin>('Alarm');
 
-const channelFor = (mode: AlertMode) => (mode === 'loud' ? LOUD_CHANNEL : CHANNEL);
+const channelFor = (mode: AlertMode | 'quiet') => (mode === 'loud' ? LOUD_CHANNEL : CHANNEL);
 const ALERT_LABEL: Record<AlertMode, string> = { notify: 'notification', loud: 'loud reminder', alarm: 'alarm' };
 
 /** A high-importance channel so reminders pop up with sound and vibration */
@@ -89,7 +91,7 @@ export function buildSchedule(now = new Date()): LocalNotificationSchema[] {
   const { items, settings, progress } = useStore.getState();
   if (!settings.onboarded) return [];
   const out: LocalNotificationSchema[] = [];
-  const push = (key: string, when: Date, title: string, body: string, route: string, alert: AlertMode = 'notify', itemId?: string) => {
+  const push = (key: string, when: Date, title: string, body: string, route: string, alert: AlertMode | 'quiet' = 'notify', itemId?: string) => {
     if (when.getTime() <= now.getTime() + 5_000) return;
     out.push({
       id: idOf(key),
@@ -109,6 +111,11 @@ export function buildSchedule(now = new Date()): LocalNotificationSchema[] {
     const ds = fmt(day);
     if (!progress.days[ds]?.planned) push(`plan:${ds}`, at(ds, settings.planTime), 'Plan your day', 'Pick your top 3 for today. 2 minutes.', '#/plan', settings.planAlert);
     if (!progress.days[ds]?.reviewed) push(`review:${ds}`, at(ds, settings.reviewTime), 'Evening review', 'How did today go? 1 minute.', '#/review', settings.reviewAlert);
+    if (settings.nightReminder && !settings.nightLog?.some((n) => n.date === ds)) {
+      const time = settings.nightTime ?? NIGHT_TIME;
+      // a time after midnight belongs to the evening before
+      push(`night:${ds}`, at(time < '04:00' ? fmt(addDays(day, 1)) : ds, time), 'Clear your mind', 'Put down what is still going round. 3 minutes.', '#/journal/night', 'quiet');
+    }
     for (const h of items) {
       if (kindOf(h) !== 'habit' || h.status !== 'open' || !h.remindAt) continue;
       if (!habitDueOn(h, day) || (h.log ?? []).includes(ds)) continue;
@@ -281,6 +288,16 @@ export async function reminderHistory(): Promise<FiredReminder[]> {
       .reverse();
   } catch {
     return [];
+  }
+}
+
+/** Hide the screen from recent apps and screenshots (used for a locked journal) */
+export async function setSecureScreen(on: boolean) {
+  if (!isNative()) return;
+  try {
+    await Alarm.setSecure({ on });
+  } catch {
+    /* older build */
   }
 }
 

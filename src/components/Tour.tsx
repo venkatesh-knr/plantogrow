@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Grid2x2, Lock, Plus, Repeat, Sparkles, Sunrise, Timer, Volume2, X } from 'lucide-react';
+import { AlarmClock, Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Grid2x2, Lock, NotebookPen, Plus, Repeat, Sparkles, Sunrise, Timer, Volume2, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useUI } from '../ui-store';
 import { Button, cx } from './ui';
@@ -185,6 +185,22 @@ const SLIDES: { icon: ReactNode; title: string; body: string; mock: ReactNode }[
           <Chip on>Tomorrow</Chip>
           <Chip>Park it</Chip>
           <Chip>Let go</Chip>
+        </div>
+      </Mock>
+    ),
+  },
+  {
+    icon: <NotebookPen size={28} />,
+    title: 'Journal, notes and a quiet mind',
+    body: 'Tap the book at the top of Today to write a few lines, read past days, or keep notes. Before sleep, “Clear your mind” gives every loose end a place to go. You can lock the journal with a PIN.',
+    mock: (
+      <Mock>
+        <span className="text-[13px] font-semibold">What is still on your mind?</span>
+        <MiniRow>Reply to the school email</MiniRow>
+        <div className="flex gap-1.5 pt-1">
+          <Chip on>Tomorrow</Chip>
+          <Chip>Later</Chip>
+          <Chip>Let it go</Chip>
         </div>
       </Mock>
     ),

@@ -154,8 +154,9 @@ export function bucketOf(item: Item, now = new Date()): Bucket | null {
     if (item.due < t) return 'overdue';
     if (item.due === t) return 'today';
     if (item.due === tomorrow(now)) return 'tomorrow';
-    if (item.due <= fmt(endOfWeek(now, { weekStartsOn: 1 }))) return 'week';
-    if (item.due <= fmt(endOfMonth(now))) return 'month';
+    // within 7 / 31 days counts as this week / month, also across a week or month boundary
+    if (item.due <= fmt(endOfWeek(now, { weekStartsOn: 1 })) || item.due <= fmt(addDays(now, 7))) return 'week';
+    if (item.due <= fmt(endOfMonth(now)) || item.due <= fmt(addDays(now, 31))) return 'month';
     return 'long';
   }
   if (item.horizon === 'today' || item.horizon === 'tomorrow') return 'week'; // date was cleared

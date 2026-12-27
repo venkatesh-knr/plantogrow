@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import { useStore } from '../store';
+import { addDays } from 'date-fns';
 import { dayMark, entriesOn, monthGrid, pastDay } from './calendar';
+import { fmt } from './logic';
 
 const s = () => useStore.getState();
 const data = () => ({ items: s().items, settings: s().settings, progress: s().progress, events: s().events });
@@ -23,13 +25,16 @@ describe('calendar', () => {
   });
 
   it('lists items, habits and daily reminders on a future day, sorted by time', async () => {
-    await s().addItem({ title: 'Weekly groceries', listId: 'buy-today', due: '2026-12-19', remindAt: '10:00', alert: 'loud' });
+    const now = new Date();
+    now.setHours(9, 0, 0, 0);
+    const tm = fmt(addDays(now, 1));
+    await s().addItem({ title: 'Weekly groceries', listId: 'buy-today', due: tm, remindAt: '10:00', alert: 'loud' });
     await s().addItem({ title: 'Morning walk', listId: 'do-habit', remindAt: '06:30', cadence: 'daily' });
-    const e = entriesOn('2026-12-19', data(), new Date('2026-12-18T09:00:00'));
+    const e = entriesOn(tm, data(), now);
     expect(e.map((x) => x.title)).toEqual(['Morning walk', 'Plan my day', 'Weekly groceries', 'Evening review']);
     expect(e.find((x) => x.title === 'Plan my day')!.alert).toBe('alarm');
     expect(e.find((x) => x.title === 'Weekly groceries')!.alert).toBe('loud');
-    expect(dayMark('2026-12-19', data(), new Date('2026-12-18T09:00:00')).count).toBe(2);
+    expect(dayMark(tm, data(), now).count).toBe(2);
   });
 
   it('summarises a past day from the history', async () => {

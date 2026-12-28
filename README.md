@@ -39,8 +39,10 @@
 ## Journal, notes and "Clear your mind"
 
 - One journal entry per day (`journal` table), notes (`notes` table), both in the same on-device database.
-- Bedtime questions and closing phrases live in `src/lib/night.ts`.
+- Bedtime topics and closing phrases live in `src/lib/night.ts`.
 - The journal lock (`src/lib/lock.ts`) stores a salted hash of the PIN, never the PIN, and leaves it out of backups. It keeps people out of the journal screens; it does not encrypt the data on the phone.
+- Ways back in after a forgotten PIN: the phone's screen lock (Android), a question the person writes, or a recovery code. Only hashes are kept.
+- The page is kept above the on-screen keyboard by `MainActivity.java` (Android 15+) and `src/lib/keyboard.ts`.
 - With the lock on, the journal goes into backups encrypted (AES-256-GCM) with a password you choose. Nobody can recover that password.
 
 ## Security

@@ -186,3 +186,8 @@
 :root[data-theme='dark'] .mood-bg-3 { background-color: #92b6de; }
 :root[data-theme='dark'] .mood-4 { color: #c3a3e0; }
 :root[data-theme='dark'] .mood-bg-4 { background-color: #c3a3e0; }
+
+/* the bottom bar makes room while the on-screen keyboard is open (lib/keyboard.ts) */
+html[data-kb] nav[aria-label='Main'] {
+  display: none;
+}

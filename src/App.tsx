@@ -12,6 +12,7 @@ import { useReminders } from './lib/reminders';
 import { useRoute } from './lib/router';
 import { useJournal } from './journal-store';
 import { isLocked, useLock, watchLeaving } from './lib/lock';
+import { watchKeyboard } from './lib/keyboard';
 import { nightDay } from './lib/logic';
 import { useStore } from './store';
 import { useUI } from './ui-store';
@@ -61,6 +62,7 @@ export default function App() {
   }, [ready]);
 
   useEffect(() => watchLeaving(), []);
+  useEffect(() => watchKeyboard(), []);
   // a locked journal is hidden from recent apps and screenshots
   useEffect(() => {
     void setSecureScreen(hasLock && inJournal);

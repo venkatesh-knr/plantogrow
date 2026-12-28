@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { db } from './lib/db';
-import { addAsk } from './lib/night';
 import { dayAfter, uid } from './lib/logic';
 import { useStore } from './store';
 import type { JournalEntry, NightChoice, Note, NoteLine } from './types';
@@ -8,11 +7,7 @@ import type { JournalEntry, NightChoice, Note, NoteLine } from './types';
 export interface NightInput {
   day: string;
   items: { text: string; to: NightChoice; itemId?: string }[];
-  questionId: string;
-  question: string;
-  parts: { label: string; text: string }[];
-  action?: string;
-  actionTomorrow?: boolean;
+  answers: { id: string; q: string; parts: { label: string; text: string }[]; step?: string }[];
 }
 
 interface State {
@@ -79,23 +74,23 @@ export const useJournal = create<State>((set, get) => ({
       else if (i.to === 'tomorrow') await main.addItem({ title: i.text, listId: 'do-today', horizon: 'tomorrow', due: tm });
       else if (i.to === 'later') await main.addItem({ title: i.text, listId: 'inbox', horizon: 'undecided' });
     }
-    const action = n.action?.trim();
-    if (action && n.actionTomorrow) {
-      await main.addItem({ title: action, listId: 'do-today', horizon: 'tomorrow', due: tm });
+    for (const a of n.answers) {
+      if (!a.step) continue;
+      await main.addItem({ title: a.step, listId: 'do-today', horizon: 'tomorrow', due: tm });
       count.tomorrow++;
     }
-    const parts = [...n.parts, ...(action ? [{ label: 'One small thing I can do', text: action }] : [])].filter((p) => p.text.trim());
-    if (n.items.length || parts.length) {
+    const answers = n.answers
+      .map((a) => ({ q: a.q, parts: [...a.parts, ...(a.step ? [{ label: 'A small step for tomorrow', text: a.step }] : [])].filter((p) => p.text.trim()) }))
+      .filter((a) => a.parts.length);
+    if (n.items.length || answers.length) {
       const old = get().entries.find((e) => e.date === n.day)?.night;
       await get().saveEntry(n.day, {
-        night: {
-          items: [...(old?.items ?? []), ...n.items.map(({ text, to }) => ({ text, to }))],
-          answers: [...(old?.answers ?? []), ...(parts.length ? [{ q: n.question, parts }] : [])],
-          at: now(),
-        },
+        night: { items: [...(old?.items ?? []), ...n.items.map(({ text, to }) => ({ text, to }))], answers: [...(old?.answers ?? []), ...answers], at: now() },
       });
     }
-    await main.updateSettings({ nightLog: addAsk(useStore.getState().settings.nightLog, { date: n.day, id: n.questionId, skipped: !parts.length }) });
+    // the bedtime reminder stays quiet once the night is done
+    const log = (useStore.getState().settings.nightLog ?? []).filter((l) => l.date !== n.day);
+    await main.updateSettings({ nightLog: [...log, { date: n.day }].slice(-30) });
     return count;
   },
 

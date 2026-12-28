@@ -97,11 +97,11 @@ export interface Settings {
   /** bedtime "Clear your mind": quiet reminder and its time (HH:mm) */
   nightReminder?: boolean;
   nightTime?: string;
-  /** question ids switched off, and the person's own questions */
+  /** bedtime topic ids switched off, and the person's own ones */
   nightOff?: string[];
   nightCustom?: { id: string; text: string }[];
-  /** which question came up on which night (last 30) */
-  nightLog?: NightAsk[];
+  /** nights that are done (last 30) */
+  nightLog?: { date: string }[];
   /** colour theme: follow the phone, or always light / dark */
   theme?: 'system' | 'light' | 'dark';
   focusLimit: number;
@@ -134,12 +134,6 @@ export type Decision = 'week' | 'later' | 'drop';
 export type Mood = 0 | 1 | 2 | 3 | 4;
 
 export type NightChoice = 'tomorrow' | 'later' | 'letgo';
-
-export interface NightAsk {
-  date: string;
-  id: string;
-  skipped: boolean;
-}
 
 export interface NightRecord {
   items: { text: string; to: NightChoice }[];

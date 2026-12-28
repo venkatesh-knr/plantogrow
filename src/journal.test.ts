@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { addDays, parseISO } from 'date-fns';
+import { addDays } from 'date-fns';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { lineDone, useJournal } from './journal-store';
 import { eraseEverything, makeBackup, restoreBackup } from './lib/backup';
@@ -7,9 +7,8 @@ import { PADatabase, db } from './lib/db';
 import { useLock, isLocked } from './lib/lock';
 import { fmt, nightDay, today, tomorrow } from './lib/logic';
 import { buildSchedule } from './lib/native';
-import { addAsk, pickQuestion, unfinishedOn } from './lib/night';
+import { unfinishedOn } from './lib/night';
 import { useStore } from './store';
-import type { NightAsk } from './types';
 
 const s = () => useStore.getState();
 const j = () => useJournal.getState();
@@ -65,11 +64,10 @@ describe('clear your mind', () => {
         { text: 'Tax papers', to: 'later' },
         { text: 'A thought', to: 'letgo' },
       ],
-      questionId: 'regret',
-      question: 'Q',
-      parts: [{ label: 'What happened', text: 'Short with a colleague' }],
-      action: 'Say sorry',
-      actionTomorrow: true,
+      answers: [
+        { id: 'regret', q: 'Something I regret', parts: [{ label: 'What', text: 'Short with a colleague' }, { label: 'Friend', text: '' }], step: 'Say sorry' },
+        { id: 'better', q: 'Went well', parts: [{ label: 'What', text: 'The walk' }] },
+      ],
     });
     expect(r).toEqual({ tomorrow: 2, later: 1, letgo: 2 });
     const by = (x: string) => s().items.find((i) => i.title === x);
@@ -79,33 +77,12 @@ describe('clear your mind', () => {
     expect(by('A thought')).toBeUndefined();
     expect(by('Say sorry')!.due).toBe(tomorrow());
     expect(j().entries[0].night!.items).toHaveLength(4);
-    expect(s().settings.nightLog).toEqual([{ date: t, id: 'regret', skipped: false }]);
+    expect(s().settings.nightLog).toEqual([{ date: t }]);
+    expect(j().entries[0].night!.answers.map((a) => a.parts.length)).toEqual([2, 1]);
     // a second round the same night adds to it
-    await j().finishNight({ day: t, items: [{ text: 'More', to: 'letgo' }], questionId: 'free', question: 'F', parts: [] });
+    await j().finishNight({ day: t, items: [{ text: 'More', to: 'letgo' }], answers: [] });
     expect(j().entries[0].night!.items).toHaveLength(5);
-    expect(j().entries[0].night!.answers).toHaveLength(1);
-  });
-
-  it('changes the question every night and asks about regrets at most twice in 7 nights', () => {
-    let log: NightAsk[] = [];
-    const ids: string[] = [];
-    for (let k = 0; k < 60; k++) {
-      const date = fmt(addDays(parseISO('2026-01-01'), k));
-      // only two other questions left on: the regret question would come up often
-      const q = pickQuestion({ nightLog: log, nightOff: ['carrying', 'unsaid', 'better', 'wait', 'free'] }, date);
-      ids.push(q.id);
-      log = addAsk(log, { date, id: q.id, skipped: false });
-    }
-    for (let k = 0; k + 7 <= ids.length; k++) expect(ids.slice(k, k + 7).filter((x) => x === 'regret').length).toBeLessThanOrEqual(2);
-    log = [];
-    const all: string[] = [];
-    for (let k = 0; k < 7; k++) {
-      const date = fmt(addDays(parseISO('2026-01-01'), k));
-      const q = pickQuestion({ nightLog: log }, date);
-      all.push(q.id);
-      log = addAsk(log, { date, id: q.id, skipped: false });
-    }
-    expect(new Set(all).size).toBe(7);
+    expect(j().entries[0].night!.answers).toHaveLength(2);
   });
 
   it('schedules a silent reminder that stops for the night once done', async () => {
@@ -115,7 +92,7 @@ describe('clear your mind', () => {
     const n = () => buildSchedule(now).filter((x) => x.title === 'Clear your mind');
     expect(n()).toHaveLength(14);
     expect(n()[0].extra.alert).toBe('quiet');
-    await s().updateSettings({ nightLog: [{ date: fmt(now), id: 'free', skipped: true }] });
+    await s().updateSettings({ nightLog: [{ date: fmt(now) }] });
     expect(n()).toHaveLength(13);
     await s().updateSettings({ nightLog: [], nightTime: '00:30' });
     expect(fmt(n()[0].schedule!.at!)).toBe(fmt(addDays(now, 1)));
@@ -147,6 +124,29 @@ describe('lock and backup', () => {
     useLock.setState({ config: { ...l().config!, waitUntil: 0 } });
     expect(await l().tryPin('4821')).toBe(true);
     expect(isLocked(l())).toBe(false);
+  });
+
+  it('a forgotten PIN can be replaced with the answer or the code, and wrong ones are slowed down', async () => {
+    const l = () => useLock.getState();
+    await l().setPin('4821');
+    await l().setQuestion('What was under the stairs?', 'A blue  Bat');
+    const code = await l().newCode();
+    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const kept = JSON.stringify(await db.kv.toArray()).toLowerCase();
+    expect(kept).not.toContain('blue');
+    expect(kept).not.toContain(code.toLowerCase().replace(/-/g, ''));
+    l().lock();
+    expect(await l().tryRecovery('question', 'a red bat')).toBe(false);
+    expect(await l().tryRecovery('question', '  a BLUE bat. ')).toBe(true);
+    expect(isLocked(l())).toBe(true); // the answer alone does not open it, a new PIN does
+    await l().setPin('9999');
+    expect(isLocked(l())).toBe(false);
+    l().lock();
+    expect(await l().tryPin('4821')).toBe(false);
+    expect(await l().tryRecovery('code', code.toLowerCase().replace(/-/g, ' '))).toBe(true); // ways back in survive a new PIN
+    for (let k = 0; k < 5; k++) await l().tryRecovery('code', 'WRONGWRONG22');
+    expect(await l().tryRecovery('code', code)).toBe(false);
+    expect(await l().tryPin('9999')).toBe(false);
   });
 
   it('encrypts the journal in a backup and restores it with the password', async () => {

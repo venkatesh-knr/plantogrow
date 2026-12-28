@@ -6,8 +6,8 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: {
     backgroundColor: '#F5F8F7',
-    // Android 15 draws apps edge-to-edge: keep content clear of the status and navigation bars
-    adjustMarginsForEdgeToEdge: 'auto',
+    // MainActivity keeps the app clear of the system bars and of the on-screen keyboard
+    adjustMarginsForEdgeToEdge: 'disable',
   },
   plugins: {
     LocalNotifications: {

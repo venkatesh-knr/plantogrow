@@ -191,7 +191,7 @@ export function Sheet({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 pb-4">{children}</div>
-        {footer && <div className="pb-safe border-t border-slate-100 px-5 pt-3">{footer}</div>}
+        {footer && <div data-footer className="pb-safe border-t border-slate-100 px-5 pt-3">{footer}</div>}
       </div>
     </div>
   );

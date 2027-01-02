@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { Item, Settings } from '../types';
 import { isRepeating } from './logic';
+import { wonDay } from './progress';
 
 /** "Clear your mind": the bedtime topics and closing phrases. The person picks a topic; the app never brings one up. */
 
@@ -49,5 +50,5 @@ export const allTopics = (s: Pick<Settings, 'nightCustom'>): NightTopic[] => [
 export const unfinishedOn = (items: Item[], day: string) =>
   items
     .filter((i) => i.status === 'open' && !isRepeating(i) && ((i.due && i.due <= day) || (i.plannedFor && i.plannedFor <= day)))
-    .filter((i) => !(i.due && i.due > day))
+    .filter((i) => !(i.due && i.due > day) && !wonDay(i, day))
     .sort((a, b) => Number(b.plannedFor === day) - Number(a.plannedFor === day) || Number(!!b.starred) - Number(!!a.starred) || (b.due ?? '').localeCompare(a.due ?? ''));

@@ -1,14 +1,16 @@
 import { addDays, startOfMonth, startOfWeek } from 'date-fns';
 import { Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button, Card, ListTag, Overline, ProgressBar, cx, inputCls } from '../components/ui';
+import { Button, Card, Chip, ListTag, Overline, ProgressBar, cx, inputCls } from '../components/ui';
 import { AfterReview } from '../components/JournalCards';
 import { AREAS, MISS_REASONS, POINTS, ROUTINES, listById } from '../config';
 import { activeStreak, fmt, followThrough, isCarriedOver, isRepeating, kindOf, levelFor, streak, suggestionScore, today, weekStart } from '../lib/logic';
+import { isLong, pctOf, trackText, wonDay, workOn } from '../lib/progress';
+import { LongBar, ProgressFields } from '../components/Progress';
 import { fmtMinutes } from '../lib/focus';
 import { href, type Route } from '../lib/router';
 import { useStore, type ReviewAction } from '../store';
-import type { MissReason } from '../types';
+import type { Item, MissReason } from '../types';
 
 export function Review({ route }: { route: Extract<Route, { name: 'review' }> }) {
   return (
@@ -39,11 +41,13 @@ function EveningReview() {
   const [mit, setMit] = useState('');
 
   const focus = items.filter((i) => i.plannedFor === t);
-  const doneFocus = focus.filter((i) => i.status === 'done').length;
+  const doneFocus = focus.filter((i) => i.status === 'done' || wonDay(i, t)).length;
   const todays = events.filter((e) => e.date === t);
   const habitsDone = todays.filter((e) => e.type === 'habit').length;
-  const pts = todays.filter((e) => e.type === 'done').length * POINTS.done + habitsDone * POINTS.habit;
-  const unfinished = items.filter((i) => i.status === 'open' && (i.plannedFor === t || isCarriedOver(i)));
+  const pts = todays.filter((e) => e.type === 'done').length * POINTS.done + habitsDone * POINTS.habit + todays.filter((e) => e.type === 'progress').length * POINTS.progress;
+  const left = items.filter((i) => i.status === 'open' && ((i.plannedFor === t && !wonDay(i, t)) || isCarriedOver(i)));
+  const unfinished = left.filter((i) => !isLong(i));
+  const long = left.filter(isLong);
   const closed = !!progress.days[t]?.reviewed;
 
   const act = (id: string, a: ReviewAction) => reviewItem(id, a, state[id]?.reason, state[id]?.step);
@@ -63,6 +67,15 @@ function EveningReview() {
           </span>
         </div>
       </div>
+
+      {long.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <Overline className="text-brand-dark">Takes more than a day · did it move?</Overline>
+          {long.map((i) => (
+            <LongReview key={i.id} item={i} />
+          ))}
+        </section>
+      )}
 
       {unfinished.length > 0 && (
         <section className="flex flex-col gap-3">
@@ -149,6 +162,81 @@ function EveningReview() {
         </>
       )}
     </>
+  );
+}
+
+/** A long task in the evening: "did it move?", not "why is it not done?" */
+function LongReview({ item }: { item: Item }) {
+  const { saveProgress, reviewItem, toggleDone } = useStore();
+  const t = today();
+  const day = item.plannedFor && item.plannedFor < t ? item.plannedFor : t;
+  const [pick, setPick] = useState<'yes' | 'no' | 'stuck' | null>(workOn(item, day) ? 'yes' : null);
+  const [patch, setPatch] = useState<Partial<Item>>({});
+  const [reason, setReason] = useState<MissReason>();
+  const [step, setStep] = useState('');
+  const draft = { ...item, ...patch };
+  const full = pick === 'yes' && pctOf(draft) === 100;
+  const sub = trackText(item);
+
+  const save = async () => {
+    if (pick === 'yes') {
+      await saveProgress(item.id, patch, { done: true, date: day });
+      if (full) await toggleDone(item.id);
+    } else await reviewItem(item.id, 'tomorrow', pick === 'stuck' ? reason : undefined, step);
+  };
+  const opt = (id: 'yes' | 'no' | 'stuck', title: string, hint: string) => (
+    <button
+      type="button"
+      aria-pressed={pick === id}
+      onClick={() => setPick(id)}
+      className={cx('flex min-h-15 flex-col justify-center rounded-2xl border-2 px-3.5 py-2 text-left', pick === id ? 'border-brand bg-brand-soft' : 'border-line bg-white')}
+    >
+      <span className="text-[15px] font-semibold">{title}</span>
+      <span className="text-[13px] text-muted">{hint}</span>
+    </button>
+  );
+  return (
+    <Card className="flex flex-col gap-3.5 p-4">
+      <div className="flex flex-col gap-1">
+        <span className="text-[17px] font-semibold">{item.title}</span>
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+          <ListTag listId={item.listId} />
+          {sub && <span>{sub}</span>}
+        </span>
+        <LongBar item={item} />
+      </div>
+      <div role="group" aria-label="Did this move?" className="grid gap-2">
+        {opt('yes', day === t ? 'Yes, it moved' : 'Yes, it moved that day', 'Set how far you are')}
+        {opt('no', day === t ? 'Not today, continue tomorrow' : 'No, continue today', 'Nothing else to explain')}
+        {opt('stuck', 'It is stuck', 'Pick why, then make the next bit smaller')}
+      </div>
+      {pick === 'yes' && <ProgressFields item={draft} big onChange={(p) => setPatch({ ...patch, ...p })} />}
+      {pick === 'stuck' && (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            {MISS_REASONS.filter((r) => r.id !== 'not-needed').map((r) => (
+              <Chip key={r.id} active={reason === r.id} onClick={() => setReason(r.id)}>
+                {r.label}
+              </Chip>
+            ))}
+          </div>
+          <input aria-label="Smaller next bit" placeholder="A smaller next bit, 5 minutes" value={step} onChange={(e) => setStep(e.target.value)} className={inputCls} />
+        </div>
+      )}
+      {pick && (
+        <Button className="min-h-12" disabled={pick === 'stuck' && !reason} onClick={() => void save()}>
+          {full ? 'Finish this task' : pick === 'yes' ? 'Save' : day === t ? 'Continue tomorrow' : 'Continue today'}
+        </Button>
+      )}
+      <div className="flex justify-between">
+        <button type="button" onClick={() => void reviewItem(item.id, 'backlog')} className="min-h-11 text-[13px] font-semibold text-brand">
+          Back to its list
+        </button>
+        <button type="button" onClick={() => void reviewItem(item.id, 'drop')} className="min-h-11 text-[13px] font-semibold text-rose-700">
+          Let it go
+        </button>
+      </div>
+    </Card>
   );
 }
 
@@ -299,7 +387,7 @@ function WeekReview() {
   const wk = events.filter((e) => e.date >= ws && e.date <= t);
   const rate = followThrough(events, ws, t);
   const habitChecks = wk.filter((e) => e.type === 'habit').length;
-  const pts = wk.filter((e) => e.type === 'done').length * POINTS.done + habitChecks * POINTS.habit;
+  const pts = wk.filter((e) => e.type === 'done').length * POINTS.done + habitChecks * POINTS.habit + wk.filter((e) => e.type === 'progress').length * POINTS.progress;
   const habits = items.filter((i) => kindOf(i) === 'habit' && i.status === 'open');
   const best = habits.map((h) => ({ h, s: streak(h, now) })).sort((a, b) => b.s.n - a.s.n)[0];
   const byRoutine = ROUTINES.map((r) => ({ r, n: wk.filter((e) => e.type === 'habit' && items.find((i) => i.id === e.itemId)?.routine === r.id).length })).sort((a, b) => b.n - a.n)[0];

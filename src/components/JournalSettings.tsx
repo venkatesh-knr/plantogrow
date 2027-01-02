@@ -11,9 +11,9 @@ import { Button, Card, Overline, Sheet, Toggle, cx } from './ui';
 
 export function JournalSettings() {
   const { settings, updateSettings } = useStore();
-  const { config, setBiometric, remove } = useLock();
+  const { config, setBiometric, setNotes, remove } = useLock();
   const say = useUI((s) => s.say);
-  const [flow, setFlow] = useState<null | { check?: 'remove' | 'change' | 'question' | 'code'; fresh?: boolean; recovery?: 'question' | 'code'; later?: boolean }>(null);
+  const [flow, setFlow] = useState<null | { check?: 'remove' | 'notes' | 'change' | 'question' | 'code'; fresh?: boolean; recovery?: 'question' | 'code'; later?: boolean }>(null);
   const [finger, setFinger] = useState(false);
   const [showQ, setShowQ] = useState(false);
   const [own, setOwn] = useState('');
@@ -27,7 +27,9 @@ export function JournalSettings() {
 
   return (
     <>
-      <Overline>Journal and bedtime</Overline>
+      <div id="journal-lock" className="scroll-mt-4">
+        <Overline>Journal and bedtime</Overline>
+      </div>
       <Card className="flex flex-col px-4">
         <div className={row}>
           <span>Lock the journal with a PIN</span>
@@ -40,6 +42,24 @@ export function JournalSettings() {
             }}
           />
         </div>
+        {config && (
+          <div className={row}>
+            <span className="flex flex-col py-2">
+              <span>Lock notes too</span>
+              <span className="text-[13px] text-muted">The same PIN opens both</span>
+            </span>
+            <Toggle
+              on={!!config.notes}
+              label="Lock notes too"
+              onChange={(v) => {
+                // taking the lock off needs the PIN, putting it on does not
+                if (!v) return setFlow({ check: 'notes' });
+                void setNotes(true);
+                say('Notes are locked too');
+              }}
+            />
+          </div>
+        )}
         {config && (
           <button className={cx(row, 'text-left')} onClick={() => setFlow({ check: 'change' })}>
             Change PIN
@@ -118,7 +138,7 @@ export function JournalSettings() {
         )}
       </Card>
       <p className="-mt-2 text-xs leading-5 text-muted">
-        The lock keeps other people who use this {isNative() ? 'phone' : 'browser'} out of your journal. It locks again one minute after you leave the app. The bedtime reminder is silent
+        The lock keeps other people who use this {isNative() ? 'phone' : 'browser'} out of your journal{config?.notes ? ' and notes' : ''}. It locks again one minute after you leave the app. The bedtime reminder is silent
         {settings.nightReminder && !settings.notifications ? ', and needs Notifications turned on above' : ''}.
       </p>
       <Sheet open={!!flow} onClose={() => setFlow(null)} title="Journal lock">
@@ -140,6 +160,11 @@ export function JournalSettings() {
               if (m) return m;
               if (flow.check === 'change') return setFlow({ fresh: true });
               if (flow.check === 'question' || flow.check === 'code') return setFlow({ recovery: flow.check });
+              if (flow.check === 'notes') {
+                await setNotes(false);
+                setFlow(null);
+                return say('Notes open without a PIN');
+              }
               await remove();
               setFlow(null);
               say('Journal lock is off');

@@ -124,7 +124,10 @@ export const DEFAULT_SETTINGS: Settings = {
   staleDays: 14,
 };
 
-export const POINTS = { done: 10, habit: 5, plan: 10, review: 15, focus: 5 };
+/** Number of the newest "What is new" (components/WhatIsNew.tsx). Raise it when a release has something to show. */
+export const NEWS = 1;
+
+export const POINTS = { done: 10, habit: 5, plan: 10, review: 15, focus: 5, progress: 5 };
 
 export const listById = (id: string): ListDef => ALL_LISTS.find((l) => l.id === id) ?? INBOX;
 export const areaById = (id: AreaId) => AREAS.find((a) => a.id === id)!;

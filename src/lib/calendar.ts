@@ -2,6 +2,7 @@ import { addDays, endOfMonth, endOfWeek, isWeekend, parseISO, startOfMonth, star
 import { MISS_REASONS, listLabel } from '../config';
 import type { AlertMode, HistoryEvent, Item, MissReason, Progress, Settings } from '../types';
 import { doneOn, fmt, kindOf, nextDue, today } from './logic';
+import { isLong, pctOf, wonDay } from './progress';
 
 /** Is this habit due on that day? (weekly habits are shown on Mondays until done that week) */
 export function habitDueOn(h: Item, day: Date): boolean {
@@ -60,6 +61,11 @@ export function entriesOn(date: string, { items, settings, progress }: Data, now
       out.push({ key: i.id, kind: 'talk', title: i.title, sub: `${listLabel(i.listId)} · ${i.cadence ?? 'monthly'}`, time: i.remindAt, alert: i.alert, done: doneOn(i, date), item: i });
       continue;
     }
+    // a long task is on the day it is worked on, and on the day it should be finished
+    if (i.status === 'open' && isLong(i) && i.plannedFor && i.plannedFor >= t && i.plannedFor !== i.due && i.plannedFor === date) {
+      out.push({ key: `${i.id}:work`, kind: 'item', title: i.title, sub: `${listLabel(i.listId)} · ${pctOf(i)}% done`, time: i.due ? undefined : i.remindAt, alert: i.alert, done: wonDay(i, date), item: i });
+      continue;
+    }
     const when =
       i.status === 'done'
         ? (i.doneAt?.slice(0, 10) ?? i.plannedFor ?? i.due)
@@ -71,10 +77,10 @@ export function entriesOn(date: string, { items, settings, progress }: Data, now
       key: i.id,
       kind: 'item',
       title: i.title,
-      sub: `${listLabel(i.listId)}${i.snoozes ? ` · moved ${i.snoozes}×` : ''}`,
+      sub: `${listLabel(i.listId)}${i.status === 'open' && isLong(i) ? ` · ${pctOf(i)}% done` : ''}${i.snoozes ? ` · moved ${i.snoozes}×` : ''}`,
       time: i.remindAt,
       alert: i.alert,
-      done: i.status === 'done',
+      done: i.status === 'done' || wonDay(i, date),
       item: i,
     });
   }
@@ -122,11 +128,11 @@ export function pastDay(date: string, events: HistoryEvent[], items: Item[], pro
     const i = byId.get(e.itemId);
     const title = i?.title ?? 'Deleted item';
     const list = listLabel(e.listId ?? i?.listId ?? 'inbox');
-    if (e.type === 'done' || e.type === 'habit') {
+    if (e.type === 'done' || e.type === 'habit' || e.type === 'progress') {
       const k = `d:${e.itemId}`;
       if (seen.has(k)) continue;
       seen.add(k);
-      done.push({ key: k, title, sub: e.type === 'habit' ? `Habit · ${list}` : list });
+      done.push({ key: k, title, sub: e.type === 'habit' ? `Habit · ${list}` : e.type === 'progress' ? `Moved forward · ${list}` : list });
     } else if (e.type === 'missed') {
       const k = `m:${e.itemId}`;
       if (seen.has(k)) continue;

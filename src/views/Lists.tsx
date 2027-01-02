@@ -1,4 +1,4 @@
-import { ChevronRight, Inbox, Search } from 'lucide-react';
+import { ChartNoAxesColumnIncreasing, ChevronRight, Inbox, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { MonthCalendar } from '../components/Calendar';
 import { Matrix } from '../components/Matrix';
@@ -6,6 +6,7 @@ import { ItemRow } from '../components/ItemRow';
 import { Card, Overline, cx } from '../components/ui';
 import { AREAS, AREA_STYLES, listsOfArea } from '../config';
 import { BUCKET_LABEL, bucketOf, isRepeating, isStale, type Bucket } from '../lib/logic';
+import { isLong } from '../lib/progress';
 import { href, type Route } from '../lib/router';
 import { useStore } from '../store';
 import type { Item } from '../types';
@@ -69,6 +70,16 @@ export function Lists({ route }: { route: Extract<Route, { name: 'lists' }> }) {
             <a href={href({ name: 'list', id: 'inbox' })} className="flex items-center gap-3 rounded-2xl border border-dashed border-indigo-300 bg-white p-3.5">
               <Inbox size={20} className="text-brand" />
               <span className="flex-1 text-[15px] font-semibold">Inbox · {open.filter((i) => i.listId === 'inbox').length} to sort</span>
+              <ChevronRight size={18} className="text-muted" />
+            </a>
+          )}
+          {open.some(isLong) && (
+            <a href={href({ name: 'progress' })} className="flex items-center gap-3 rounded-2xl bg-white p-3.5">
+              <ChartNoAxesColumnIncreasing size={20} className="text-brand" />
+              <span className="flex flex-1 flex-col">
+                <span className="text-[15px] font-semibold">In progress · {open.filter(isLong).length}</span>
+                <span className="text-[13px] text-muted">Tasks that take more than a day</span>
+              </span>
               <ChevronRight size={18} className="text-muted" />
             </a>
           )}

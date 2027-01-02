@@ -18,6 +18,8 @@ interface LockConfig {
   hash: string;
   salt: string;
   biometric: boolean;
+  /** the same PIN also covers the notes */
+  notes?: boolean;
   fails: number;
   /** no new try before this time (ms) */
   waitUntil: number;
@@ -38,6 +40,7 @@ interface LockState {
   newCode: () => Promise<string>;
   tryRecovery: (kind: 'question' | 'code', secret: string) => Promise<boolean>;
   setBiometric: (on: boolean) => Promise<void>;
+  setNotes: (on: boolean) => Promise<void>;
   remove: () => Promise<void>;
   lock: () => void;
   unlock: () => void;
@@ -103,7 +106,7 @@ export const useLock = create<LockState>((set, get) => {
       const salt = newSalt();
       const hash = await hashPin(pin, salt);
       const c = get().config;
-      await save({ hash, salt, biometric: c?.biometric ?? false, fails: 0, waitUntil: 0, question: c?.question, code: c?.code });
+      await save({ hash, salt, biometric: c?.biometric ?? false, notes: c?.notes, fails: 0, waitUntil: 0, question: c?.question, code: c?.code });
       set({ unlocked: true });
     },
     tryPin: async (pin) => {
@@ -128,6 +131,10 @@ export const useLock = create<LockState>((set, get) => {
       const c = get().config;
       if (c) await save({ ...c, biometric: on });
     },
+    setNotes: async (on) => {
+      const c = get().config;
+      if (c) await save({ ...c, notes: on });
+    },
     remove: async () => {
       await save(null);
       set({ unlocked: false });
@@ -138,6 +145,9 @@ export const useLock = create<LockState>((set, get) => {
 });
 
 export const isLocked = (s: Pick<LockState, 'loaded' | 'config' | 'unlocked'>) => !s.loaded || (!!s.config && !s.unlocked);
+
+/** Notes are covered only when that was switched on */
+export const notesLocked = (s: Pick<LockState, 'loaded' | 'config' | 'unlocked'>) => !s.loaded || (!!s.config?.notes && !s.unlocked);
 
 export async function phoneSecurity(): Promise<{ biometric: boolean; screenLock: boolean }> {
   if (!isNative()) return { biometric: false, screenLock: false };

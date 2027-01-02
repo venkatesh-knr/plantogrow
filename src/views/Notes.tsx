@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { WriteTabs } from '../components/WriteTabs';
 import { Button, Card, CheckButton, Chip, cx } from '../components/ui';
 import { lineDone, noteTitle, useJournal } from '../journal-store';
+import { useLock } from '../lib/lock';
 import { useAutosave } from '../lib/autosave';
 import { niceDate, uid } from '../lib/logic';
 import { noteTags } from '../lib/tags';
@@ -121,7 +122,7 @@ function Editor({ note }: { note: Note }) {
     setLine('');
   };
   const makeTask = async (l: NoteLine) => {
-    const item = await addItem({ title: l.text, listId: 'inbox', note: `From the note “${d.title.trim() || noteTitle({ ...note, ...d })}”` });
+    const item = await addItem({ title: l.text, listId: 'inbox', note: useLock.getState().config?.notes ? 'From one of your notes' : `From the note “${d.title.trim() || noteTitle({ ...note, ...d })}”` });
     setD((c) => ({ ...c, lines: c.lines.map((x) => (x.id === l.id ? { ...x, itemId: item.id } : x)) }));
     openEditor({ id: item.id });
   };

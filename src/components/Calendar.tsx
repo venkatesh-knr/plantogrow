@@ -253,12 +253,15 @@ function Pill({ tone, children }: { tone: 'brand' | 'dark' | 'amber'; children: 
 
 function EntryRow({ e, date }: { e: DayEntry; date: string }) {
   const { toggleDone, checkIn } = useStore();
+  const openUpdate = useUI((s) => s.openUpdate);
   const { openEditor } = useUI();
   const t = today();
   const canTick = !!e.item && (e.kind === 'item' || date === t);
   const tick = () => {
     if (!e.item) return;
     if (e.kind === 'habit' || e.kind === 'talk') void checkIn(e.item.id, date);
+    // "done for today" is not finished: open its progress instead
+    else if (e.done && e.item.status === 'open') openUpdate(e.item.id);
     else void toggleDone(e.item.id);
   };
   const open = () => {
@@ -268,7 +271,7 @@ function EntryRow({ e, date }: { e: DayEntry; date: string }) {
   return (
     <div className="flex min-h-13 items-center gap-3 border-t border-slate-100 py-1.5">
       {canTick ? (
-        <CheckButton checked={e.done} onClick={tick} round={e.kind !== 'item'} label={e.done ? `Mark ${e.title} not done` : `Mark ${e.title} done`} />
+        <CheckButton checked={e.done} onClick={tick} round={e.kind !== 'item'} label={e.done && e.item?.status === 'open' && e.kind === 'item' ? `Update progress of ${e.title}` : e.done ? `Mark ${e.title} not done` : `Mark ${e.title} done`} />
       ) : (
         <span className={cx('grid h-7 w-7 flex-none place-items-center rounded-full text-[11px] font-bold', e.done ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500')}>
           {e.done ? '✓' : e.kind === 'plan' ? 'P' : e.kind === 'review' ? 'R' : '·'}

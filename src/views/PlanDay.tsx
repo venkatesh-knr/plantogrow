@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Button, ListTag, Overline, cx } from '../components/ui';
 import { isCarriedOver, isOverdue, isRepeating, niceDate, suggestionScore, today } from '../lib/logic';
 import { go, href } from '../lib/router';
+import { isLong, pctOf } from '../lib/progress';
 import { quadrantOf } from '../lib/matrix';
 import { useStore } from '../store';
 import type { Item, Slot } from '../types';
@@ -34,7 +35,7 @@ export function PlanDay() {
       .slice(0, 1);
     grow.forEach((i) => seen.add(i.id));
     const suggested = open
-      .filter((i) => !seen.has(i.id) && !(i.due && i.due > t)) // dated for a later day: it comes up on that day
+      .filter((i) => !seen.has(i.id) && (isLong(i) || !(i.due && i.due > t))) // a long task is worked on before its date; others dated for a later day: it comes up on that day
       .map((i) => [i, suggestionScore(i)] as const)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10)
@@ -79,6 +80,7 @@ export function PlanDay() {
             <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
               <ListTag listId={item.listId} />
               {item.due && <span className={cx(isOverdue(item) && 'font-semibold text-rose-700')}>{niceDate(item.due)}</span>}
+              {isLong(item) && <span className="font-semibold text-emerald-800">· {pctOf(item)}% done</span>}
               {(item.snoozes ?? 0) > 0 && <span>· moved {item.snoozes}×</span>}
             </span>
           </span>

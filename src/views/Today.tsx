@@ -24,6 +24,7 @@ import {
   today,
   weekStart,
 } from '../lib/logic';
+import { isLong, lastWorked, pctOf, wonDay } from '../lib/progress';
 import { isNative } from '../lib/native';
 import { href } from '../lib/router';
 import { useStore } from '../store';
@@ -42,6 +43,11 @@ export function Today() {
   const d = useMemo(() => {
     const open = items.filter((i) => i.status === 'open');
     const focus = items.filter((i) => i.plannedFor === t && i.status !== 'dropped');
+    const inFocus = new Set(focus.map((i) => i.id));
+    // started long tasks that are not already shown above, the latest worked on first
+    const long = open
+      .filter((i) => isLong(i) && !inFocus.has(i.id) && !(i.due && i.due <= t) && !(i.plannedFor && i.plannedFor < t) && (i.track || pctOf(i) > 0))
+      .sort((a, b) => (lastWorked(b) ?? '').localeCompare(lastWorked(a) ?? ''));
     const carried = items.filter((i) => isCarriedOver(i, now));
     const other = open.filter((i) => !isRepeating(i) && i.listId !== 'inbox' && i.plannedFor !== t && !!i.due && i.due <= t);
     const habits = items.filter((i) => kindOf(i) === 'habit' && isDueToday(i, now));
@@ -56,11 +62,11 @@ export function Today() {
     const lastWk = fmt(addDays(startOfWeek(now, { weekStartsOn: 1 }), -7));
     const thisWeek = followThrough(events, wk, t);
     const prevWeek = followThrough(events, lastWk, fmt(addDays(startOfWeek(now, { weekStartsOn: 1 }), -1)));
-    return { focus, carried, other, habits, talk, inbox, upcoming, stale, thisWeek, prevWeek };
+    return { focus, long, carried, other, habits, talk, inbox, upcoming, stale, thisWeek, prevWeek };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, events, settings.staleDays, t]);
 
-  const doneFocus = d.focus.filter((i) => i.status === 'done').length;
+  const doneFocus = d.focus.filter((i) => i.status === 'done' || wonDay(i, t)).length;
   const lvl = levelFor(progress.points);
   const streakDays = activeStreak(events, now);
   const nowR = currentRoutine(settings.routineHours, now);
@@ -187,6 +193,23 @@ export function Today() {
           </SectionTitle>
           {d.focus.map((i) => (
             <ItemRow key={i.id} item={i} focus highlight={i.status !== 'done'} />
+          ))}
+        </section>
+      )}
+
+      {d.long.length > 0 && (
+        <section className="flex flex-col gap-2.5">
+          <SectionTitle
+            action={
+              <a href={href({ name: 'progress' })} className="text-sm font-semibold text-brand">
+                See all
+              </a>
+            }
+          >
+            Also in progress
+          </SectionTitle>
+          {d.long.slice(0, 3).map((i) => (
+            <ItemRow key={i.id} item={i} />
           ))}
         </section>
       )}

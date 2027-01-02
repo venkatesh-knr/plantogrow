@@ -1,3 +1,5 @@
+import { isLong } from '../lib/progress';
+import { LongBar } from './Progress';
 import { Play, Star } from 'lucide-react';
 import { isOverdue, kindOf, niceDate, stepProgress, time12, today } from '../lib/logic';
 import { useStore } from '../store';
@@ -19,19 +21,21 @@ export function ItemRow({
   flat?: boolean;
 }) {
   const toggleDone = useStore((s) => s.toggleDone);
-  const { openEditor, startFocus } = useUI();
+  const { openEditor, startFocus, openUpdate } = useUI();
   const done = item.status === 'done';
   const overdue = isOverdue(item);
   const sp = stepProgress(item);
   const pages = Number(item.extra?.pages) || 0;
   const page = Number(item.extra?.page) || 0;
+  const long = !done && isLong(item);
+  const restToday = item.dayDone === today();
   const firstStep = item.nextStep || sp?.next;
   return (
     <div
       className={cx(
         'flex items-start gap-3 px-3.5 py-3',
         !flat && 'rounded-2xl bg-white',
-        highlight && !done && 'ring-2 ring-brand',
+        highlight && !done && !restToday && 'ring-2 ring-brand',
         done && 'opacity-70',
       )}
     >
@@ -46,7 +50,7 @@ export function ItemRow({
         {!done && firstStep && <span className="text-[13px] text-muted">{item.nextStep ? 'First step' : 'Next step'}: {firstStep}</span>}
         <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           {showList && <ListTag listId={item.listId} />}
-          {item.due && !done && !(item.due === today() && kindOf(item) === 'today') && <span className={cx(overdue && 'font-semibold text-rose-700')}>{overdue ? `Was due ${niceDate(item.due)}` : niceDate(item.due)}</span>}
+          {long && item.due && !overdue ? <span>by {niceDate(item.due)}</span> : item.due && !done && !(item.due === today() && kindOf(item) === 'today') && <span className={cx(overdue && 'font-semibold text-rose-700')}>{overdue ? `Was due ${niceDate(item.due)}` : niceDate(item.due)}</span>}
           {item.remindAt && !done && <span>· {time12(item.remindAt)}</span>}
           {item.plannedSlot && !done && <span>· {item.plannedSlot}</span>}
           {sp && !done && (
@@ -59,8 +63,11 @@ export function ItemRow({
             <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">Moved {item.snoozes}×</span>
           )}
         </span>
+        {long && <LongBar item={item} />}
       </button>
-      {focus && !done && (
+      {((focus && !done && !(long && restToday)) || long) && (
+        <span className="flex flex-none flex-col gap-1.5">
+      {focus && !done && !(long && restToday) && (
         <button
           type="button"
           onClick={() => startFocus(item.id)}
@@ -70,6 +77,13 @@ export function ItemRow({
           <Play size={13} fill="currentColor" />
           Focus
         </button>
+      )}
+      {long && (
+        <button type="button" onClick={() => openUpdate(item.id)} aria-label={`Update progress of ${item.title}`} className="h-9 flex-none rounded-xl bg-brand-soft px-2.5 text-[13px] font-semibold text-indigo-800">
+          Update
+        </button>
+      )}
+        </span>
       )}
     </div>
   );

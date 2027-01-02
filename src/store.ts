@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import { DEFAULT_SETTINGS, PIPELINE_STAGES, POINTS, listById } from './config';
+import { DEFAULT_SETTINGS, NEWS, PIPELINE_STAGES, POINTS, listById } from './config';
 import { db } from './lib/db';
 import { dayAfter, doneOn, dueForHorizon, isRepeating, kindOf, today, tomorrow, uid } from './lib/logic';
+import { isLong, lastWorked, rollOver, withWork } from './lib/progress';
 import type { Decision, HistoryEvent, Horizon, Item, MissReason, NightChoice, Progress, Settings, Slot, Step, WeekNote } from './types';
 
 export type NewItem = Partial<Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'status'>> & { title: string };
@@ -40,6 +41,10 @@ interface State {
 
   setSteps: (id: string, steps: Step[]) => Promise<void>;
   toggleStep: (id: string, stepId: string) => Promise<void>;
+  /** long tasks: save how far it is. `done`: that was it for the day; `date`: the day it was done on */
+  saveProgress: (id: string, patch: Partial<Pick<Item, 'pct' | 'steps' | 'count' | 'extra' | 'nextStep'>>, o?: { note?: string; done?: boolean; date?: string }) => Promise<void>;
+  /** a new day has started: bring back long tasks that moved */
+  newDay: () => Promise<void>;
   decide: (id: string, d: Decision) => Promise<void>;
   saveWeek: (weekStart: string, patch: WeekNote) => Promise<void>;
   closeWeek: (weekStart: string, goals: string[]) => Promise<void>;
@@ -108,6 +113,13 @@ export const useStore = create<State>((set, get) => {
     set({ events: get().events.filter((e) => e.id !== ev.id) });
   };
 
+  /** a long task kept its day, once per day */
+  const winDay = async (item: Item, date: string) => {
+    if (get().events.some((e) => e.type === 'progress' && e.itemId === item.id && e.date === date)) return;
+    await pushEvent({ date, type: 'progress', itemId: item.id, listId: item.listId });
+    await addPoints(POINTS.progress);
+  };
+
   return {
     ready: false,
     items: [],
@@ -141,6 +153,35 @@ export const useStore = create<State>((set, get) => {
         progress: (p?.value as Progress) ?? { points: 0, days: {} },
         ready: true,
       });
+      await get().newDay();
+    },
+
+    newDay: async () => {
+      for (const i of get().items) {
+        const r = rollOver(i);
+        if (!r) continue;
+        await putItem(r.item);
+        await winDay(r.item, r.wonOn);
+      }
+    },
+
+    saveProgress: async (id, patch, o = {}) => {
+      const item = get().items.find((i) => i.id === id);
+      if (!item || item.status !== 'open') return;
+      const t = today();
+      const date = o.date ?? t;
+      const next = withWork(item, { ...item, ...patch, nextStep: patch.nextStep?.trim() || item.nextStep, updatedAt: now() }, date, o.note);
+      if (o.done) {
+        next.snoozes = 0;
+        if (date === t) next.dayDone = t;
+        else if (next.plannedFor && next.plannedFor < t) next.plannedFor = t;
+      }
+      await putItem(next);
+      if (!o.done) return;
+      await winDay(next, date);
+      const focus = get().items.filter((i) => i.plannedFor === t && i.status !== 'dropped');
+      const big = date === t && next.plannedFor === t && focus.every((i) => i.status === 'done' || i.dayDone === t);
+      set({ lastWin: { at: Date.now(), big } });
     },
 
     updateSettings: async (patch) => {
@@ -153,7 +194,7 @@ export const useStore = create<State>((set, get) => {
       for (const title of firstItems.map((t) => t.trim()).filter(Boolean)) {
         await get().addItem({ title, listId: 'do-today', horizon: 'today', plannedFor: today() });
       }
-      await get().updateSettings({ ...patch, onboarded: true });
+      await get().updateSettings({ ...patch, onboarded: true, seenNews: NEWS });
     },
 
     addItem: async (data) => {
@@ -200,7 +241,7 @@ export const useStore = create<State>((set, get) => {
       }
       if (patch.horizon && !('due' in patch)) next.due = dueForHorizon(patch.horizon) ?? (['today', 'tomorrow'].includes(old.horizon) ? undefined : old.due);
       if (patch.remindAt) next.due = dateForReminder(next);
-      await putItem(next);
+      await putItem(withWork(old, next));
     },
 
     deleteItem: async (id) => {
@@ -225,7 +266,7 @@ export const useStore = create<State>((set, get) => {
       await pushEvent({ date: t, type: 'done', itemId: id, listId: item.listId });
       await addPoints(POINTS.done);
       const focus = get().items.filter((i) => i.plannedFor === t);
-      const big = focus.length > 0 && focus.every((i) => i.status === 'done') && item.plannedFor === t;
+      const big = focus.length > 0 && focus.every((i) => i.status === 'done' || i.dayDone === t) && item.plannedFor === t;
       set({ lastWin: { at: Date.now(), big } });
     },
 
@@ -255,14 +296,14 @@ export const useStore = create<State>((set, get) => {
 
     setSteps: async (id, steps) => {
       const item = get().items.find((i) => i.id === id);
-      if (item) await putItem({ ...item, steps, updatedAt: now() });
+      if (item) await putItem(withWork(item, { ...item, steps, updatedAt: now() }));
     },
 
     toggleStep: async (id, stepId) => {
       const item = get().items.find((i) => i.id === id);
       if (!item) return;
       const steps = (item.steps ?? []).map((st) => (st.id === stepId ? { ...st, done: !st.done } : st));
-      await putItem({ ...item, steps, updatedAt: now() });
+      await putItem(withWork(item, { ...item, steps, updatedAt: now() }));
       if (steps.find((st) => st.id === stepId)?.done) set({ lastWin: { at: Date.now(), big: false } });
     },
 
@@ -352,8 +393,11 @@ export const useStore = create<State>((set, get) => {
       if (action === 'tomorrow') {
         const tm = item.plannedFor && item.plannedFor < t ? t : tomorrow();
         moved.plannedFor = tm;
-        moved.due = tm;
-        moved.horizon = 'tomorrow';
+        // the date of a long task is when it should be finished, so it stays
+        if (!isLong(item) || (item.due && item.due <= t)) {
+          moved.due = tm;
+          moved.horizon = 'tomorrow';
+        }
       } else {
         moved.plannedFor = undefined;
         if (moved.due && moved.due <= t) moved.due = undefined;
@@ -368,14 +412,18 @@ export const useStore = create<State>((set, get) => {
       if (!item || item.status !== 'open' || isRepeating(item)) return;
       const next = dayAfter(day);
       const wasPlanned = !!item.plannedFor && item.plannedFor <= day;
+      const long = isLong(item);
+      // it moved today: going on tomorrow is the plan, not a miss
+      const moved = long && lastWorked(item) === day;
       const patch: Partial<Item> =
         to === 'tomorrow'
-          ? { due: next, horizon: 'tomorrow', plannedFor: wasPlanned ? next : item.plannedFor, plannedSlot: undefined, snoozes: (item.snoozes ?? 0) + 1 }
+          ? { ...(long && !item.due ? {} : { due: next, horizon: 'tomorrow' as const }), plannedFor: wasPlanned || (long && !item.due) ? next : item.plannedFor, plannedSlot: undefined, snoozes: moved ? 0 : (item.snoozes ?? 0) + 1 }
           : to === 'later'
             ? { due: undefined, plannedFor: undefined, plannedSlot: undefined, horizon: ['today', 'tomorrow'].includes(item.horizon) ? 'week' : item.horizon }
             : { status: 'dropped', plannedFor: undefined };
       await putItem({ ...item, ...patch, updatedAt: now() });
-      if (wasPlanned) await pushEvent({ date: item.plannedFor!, type: 'missed', itemId: id, listId: item.listId });
+      if (moved) await winDay(item, day);
+      else if (wasPlanned) await pushEvent({ date: item.plannedFor!, type: 'missed', itemId: id, listId: item.listId });
     },
 
     logFocus: async (minutes, itemId) => {
@@ -409,7 +457,7 @@ export const useStore = create<State>((set, get) => {
         await db.events.clear();
         await db.items.bulkPut(data.items);
         await db.events.bulkPut(data.events);
-        await db.kv.put({ key: 'settings', value: { ...DEFAULT_SETTINGS, ...data.settings } });
+        await db.kv.put({ key: 'settings', value: { ...DEFAULT_SETTINGS, ...data.settings, seenNews: get().settings.seenNews } });
         await db.kv.put({ key: 'progress', value: data.progress ?? { points: 0, days: {} } });
       });
       await get().load();

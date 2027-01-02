@@ -1,5 +1,5 @@
-import { AlarmClock, Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Grid2x2, Lock, NotebookPen, Plus, Repeat, Sparkles, Sunrise, Timer, Volume2, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { AlarmClock, Bell, CalendarDays, ChartNoAxesColumnIncreasing, Check, ChevronLeft, ChevronRight, Grid2x2, Lock, Moon, NotebookPen, Plus, Repeat, Sparkles, Sunrise, Timer, Volume2, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useUI } from '../ui-store';
 import { Button, cx } from './ui';
 
@@ -25,7 +25,75 @@ function MiniRow({ done, children, sub }: { done?: boolean; children: ReactNode;
 
 const Mock = ({ children }: { children: ReactNode }) => <div className="w-full rounded-2xl bg-white p-3 text-left shadow-sm">{children}</div>;
 
-const SLIDES: { icon: ReactNode; title: string; body: string; mock: ReactNode }[] = [
+export interface Slide {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  mock: ReactNode;
+  link?: { text: string; go: () => void };
+}
+
+const Tick = ({ a, b }: { a: string; b: string }) => (
+  <div className="flex min-h-11 items-center justify-between gap-3 border-t border-slate-100 text-[13px] first:border-0">
+    <span>{a}</span>
+    <span className="flex-none font-semibold text-brand">{b}</span>
+  </div>
+);
+
+export const LONG_MOCK = (
+  <Mock>
+    <div className="flex justify-between text-[13px] font-semibold">
+      <span>React course project</span>
+      <span className="text-brand">45%</span>
+    </div>
+    <div className="my-2.5 h-2.5 overflow-hidden rounded-full bg-slate-200">
+      <div className="h-full w-[45%] rounded-full bg-brand" />
+    </div>
+    <div className="flex flex-wrap gap-1.5">
+      <Chip>25%</Chip>
+      <Chip>50%</Chip>
+      <Chip>75%</Chip>
+      <Chip>Finished</Chip>
+    </div>
+  </Mock>
+);
+
+export const NOTES_MOCK = (
+  <Mock>
+    <span className="text-[13px] font-semibold">House repair list</span>
+    <MiniRow done>Buy door handle</MiniRow>
+    <Tick a="Call the plumber" b="Make task" />
+    <Tick a="Paint the gate" b="Task · Sat" />
+  </Mock>
+);
+
+export const NIGHT_MOCK = (
+  <div data-keep-dark className="w-full rounded-2xl p-3 text-left" style={{ background: '#101815', color: '#E8F0ED' }}>
+    <div className="flex justify-between gap-3 text-[13px]">
+      <span>Reply to the school email</span>
+      <span className="font-semibold" style={{ color: '#7FD6B8' }}>
+        Tomorrow
+      </span>
+    </div>
+    <div className="flex flex-wrap gap-1.5 pt-3">
+      {['Something I regret', 'Left unsaid', 'Can wait', 'Went well'].map((t, k) => (
+        <span key={t} className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={k === 1 ? { background: '#1B8A6B', color: '#fff' } : { border: '1px solid #35443E' }}>
+          {t}
+        </span>
+      ))}
+    </div>
+  </div>
+);
+
+export const PIN_MOCK = (
+  <Mock>
+    <Tick a="Lock the journal with a PIN" b="On" />
+    <Tick a="Lock notes too" b="Your choice" />
+    <Tick a="Recovery question" b="Added" />
+  </Mock>
+);
+
+const SLIDES: Slide[] = [
   {
     icon: <Sparkles size={28} />,
     title: 'Plan. Do. Grow.',
@@ -49,7 +117,7 @@ const SLIDES: { icon: ReactNode; title: string; body: string; mock: ReactNode }[
   {
     icon: <Plus size={28} />,
     title: 'Capture in 5 seconds',
-    body: 'Tap the green + on any screen. Only the title is needed. Pick a list and "When?" if you like, or leave it in the Inbox and sort it later.',
+    body: 'Tap the green + on any screen. Only the title is needed. Pick a day or an exact date, and a reminder if you want one. Or leave it in the Inbox and sort it later.',
     mock: (
       <Mock>
         <div className="rounded-xl border-2 border-brand px-3 py-2 text-[13px]">Call the plumber</div>
@@ -61,8 +129,12 @@ const SLIDES: { icon: ReactNode; title: string; body: string; mock: ReactNode }[
         </div>
         <div className="flex flex-wrap gap-1.5 pt-2">
           <Chip>Today</Chip>
-          <Chip on>Tomorrow</Chip>
-          <Chip>This week</Chip>
+          <Chip>Tomorrow</Chip>
+          <Chip on>On a date…</Chip>
+        </div>
+        <div className="flex justify-between pt-2.5 text-[13px]">
+          <span>Wed 6 January</span>
+          <span className="font-semibold text-brand">10 am · Loud</span>
         </div>
       </Mock>
     ),
@@ -79,6 +151,12 @@ const SLIDES: { icon: ReactNode; title: string; body: string; mock: ReactNode }[
         <MiniRow>Pay car insurance</MiniRow>
       </Mock>
     ),
+  },
+  {
+    icon: <ChartNoAxesColumnIncreasing size={28} />,
+    title: 'Long tasks show progress',
+    body: 'Not everything fits in a day. Turn on “Takes more than a day”, then move the bar, tick steps or count pages. A day when it moved is a good day, even if it is not finished.',
+    mock: LONG_MOCK,
   },
   {
     icon: <Bell size={28} />,
@@ -191,63 +269,49 @@ const SLIDES: { icon: ReactNode; title: string; body: string; mock: ReactNode }[
   },
   {
     icon: <NotebookPen size={28} />,
-    title: 'Journal, notes and a quiet mind',
-    body: 'Tap the book at the top of Today to write a few lines, read past days, or keep notes. Before sleep, “Clear your mind” gives every loose end a place to go. You can lock the journal with a PIN.',
-    mock: (
-      <Mock>
-        <span className="text-[13px] font-semibold">What is still on your mind?</span>
-        <MiniRow>Reply to the school email</MiniRow>
-        <div className="flex gap-1.5 pt-1">
-          <Chip on>Tomorrow</Chip>
-          <Chip>Later</Chip>
-          <Chip>Let it go</Chip>
-        </div>
-      </Mock>
-    ),
+    title: 'Journal and notes',
+    body: 'Tap the book at the top of Today to write a few lines, read past days, or keep notes with checklists. When a line in a note needs doing, “Make task” puts it in your lists.',
+    mock: NOTES_MOCK,
+  },
+  {
+    icon: <Moon size={28} />,
+    title: 'Clear your mind before sleep',
+    body: 'Give each loose end a place to go. Tap a topic if something else is on your mind, write it down, and say good night.',
+    mock: NIGHT_MOCK,
   },
   {
     icon: <Lock size={28} />,
     title: 'Private to you',
-    body: 'Everything stays on this phone: no account, no cloud, no ads. Use Settings → Download backup now and then, and keep the file somewhere safe.',
-    mock: (
-      <Mock>
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-brand">
-            <Lock size={20} />
-          </span>
-          <span className="flex flex-col">
-            <span className="text-[13px] font-semibold">Stored only on this phone</span>
-            <span className="text-[11px] text-muted">Backup: Settings → Download backup</span>
-          </span>
-        </div>
-      </Mock>
-    ),
+    body: 'Everything stays on this phone: no account, no cloud, no ads. Lock the journal with a PIN, add a recovery question, and download a backup now and then.',
+    mock: PIN_MOCK,
   },
 ];
 
 export function Tour() {
   const open = useUI((s) => s.tour);
   const close = useUI((s) => s.closeTour);
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (open) setI(0);
-  }, [open]);
   if (!open) return null;
-  const s = SLIDES[i];
-  const last = i === SLIDES.length - 1;
+  return <Slides slides={SLIDES} label="How PlanToGrow works" last="Let's start" onClose={close} />;
+}
+
+export function Slides({ slides, label, tag = '', last: lastText, onClose, onBack }: { slides: Slide[]; label: string; tag?: string; last: string; onClose: () => void; onBack?: () => void }) {
+  const [i, setI] = useState(0);
+  const s = slides[i];
+  const last = i === slides.length - 1;
   return (
-    <div className="anim-fade fixed inset-0 z-[60] flex flex-col bg-ground" role="dialog" aria-modal="true" aria-label="How PlanToGrow works">
+    <div className="anim-fade fixed inset-0 z-[60] flex flex-col bg-ground" role="dialog" aria-modal="true" aria-label={label}>
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 overflow-y-auto px-5 pb-6 pt-5">
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-semibold text-muted">
-            {i + 1} of {SLIDES.length}
+            {tag}
+            {i + 1} of {slides.length}
           </span>
-          <button onClick={close} aria-label="Close the tour" className="grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-600">
+          <button onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-xl bg-white text-slate-600">
             <X size={20} />
           </button>
         </div>
         <div className="flex gap-1" aria-hidden="true">
-          {SLIDES.map((_, k) => (
+          {slides.map((_, k) => (
             <span key={k} className={cx('h-1 flex-1 rounded-full', k <= i ? 'bg-brand' : 'bg-slate-300')} />
           ))}
         </div>
@@ -256,19 +320,24 @@ export function Tour() {
           <h2 className="font-display text-[26px] font-semibold leading-tight">{s.title}</h2>
           <p className="max-w-sm text-[15px] leading-6 text-slate-700">{s.body}</p>
           {s.mock}
+          {s.link && (
+            <button onClick={s.link.go} className="min-h-11 text-[15px] font-bold text-brand">
+              {s.link.text}
+            </button>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          {i === 0 ? (
-            <Button variant="secondary" onClick={close}>
+          {i === 0 && !onBack ? (
+            <Button variant="secondary" onClick={onClose}>
               Skip
             </Button>
           ) : (
-            <Button variant="secondary" onClick={() => setI(i - 1)}>
+            <Button variant="secondary" onClick={() => (i ? setI(i - 1) : onBack?.())}>
               <ChevronLeft size={18} /> Back
             </Button>
           )}
-          <Button onClick={() => (last ? close() : setI(i + 1))}>
-            {last ? "Let's start" : 'Next'} {!last && <ChevronRight size={18} />}
+          <Button onClick={() => (last ? onClose() : setI(i + 1))}>
+            {last ? lastText : 'Next'} {!last && <ChevronRight size={18} />}
           </Button>
         </div>
       </div>

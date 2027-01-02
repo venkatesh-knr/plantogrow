@@ -16,10 +16,12 @@ import {
   listsOfArea,
 } from '../config';
 import { dueForHorizon, niceDate, nextDue, today, uid } from '../lib/logic';
+import { isLong, trackOf } from '../lib/progress';
 import { isNative } from '../lib/native';
 import { useStore, type NewItem } from '../store';
 import type { Item } from '../types';
 import { useUI } from '../ui-store';
+import { LongSettings } from './Progress';
 import { Button, Chip, Field, Sheet, Toggle, inputCls } from './ui';
 
 type Draft = NewItem & { plannedToday?: boolean };
@@ -52,7 +54,10 @@ export function ItemEditor() {
     setD(next);
   };
   const def = listById(d.listId ?? 'inbox');
-  const top3Day = d.due && d.due > today() ? d.due : today();
+  const asItem = { ...d, listId: d.listId ?? 'inbox' } as Item;
+  const long = isLong(asItem);
+  // a long task is worked on before its date, so its Top 3 is today's
+  const top3Day = long ? (d.plannedFor && d.plannedFor > today() ? d.plannedFor : today()) : d.due && d.due > today() ? d.due : today();
   const top3Label = top3Day === today() ? "In today's Top 3" : niceDate(top3Day) === 'Tomorrow' ? "In tomorrow's Top 3" : `In Top 3 for ${niceDate(top3Day)}`;
   const kind = def.kind;
 
@@ -61,7 +66,7 @@ export function ItemEditor() {
     const { plannedToday, ...rest } = d;
     const t = today();
     // Top 3 belongs to the item's own day: dated tomorrow -> tomorrow's Top 3
-    const topDay = rest.due && rest.due > t ? rest.due : t;
+    const topDay = long ? top3Day : rest.due && rest.due > t ? rest.due : t;
     const planned = plannedToday ? topDay : rest.plannedFor && rest.plannedFor >= t ? undefined : rest.plannedFor;
     const patch: NewItem = {
       ...rest,
@@ -239,9 +244,10 @@ export function ItemEditor() {
                 ))}
               </div>
             </div>
-            <Field label="Date (optional)" htmlFor="ed-due">
+            <Field label={long ? 'Finish by (optional)' : 'Date (optional)'} htmlFor="ed-due">
               <input id="ed-due" type="date" className={inputCls} value={d.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} />
             </Field>
+            <LongSettings item={asItem} onChange={set} />
           </>
         )}
 
@@ -337,7 +343,7 @@ export function ItemEditor() {
           <div className="flex flex-col gap-3 rounded-2xl bg-slate-50 p-3.5">
             <span className="text-xs font-bold uppercase tracking-wider text-muted">{AREAS.find((a) => a.id === def.area)!.name} details</span>
             <div className="grid grid-cols-2 gap-3">
-              {AREA_FIELDS[def.area]!.map((f) => {
+              {AREA_FIELDS[def.area]!.filter((f) => !(trackOf(asItem) === 'count' && (f.key === 'page' || f.key === 'pages'))).map((f) => {
                 const v = d.extra?.[f.key] ?? '';
                 const setV = (val: string | number | undefined) => {
                   const extra = { ...(d.extra ?? {}) };

@@ -1,3 +1,4 @@
+import { NEWS } from '../config';
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { ChevronLeft, Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -23,6 +24,8 @@ const csvCell = (v: unknown) => {
 export function Settings() {
   const { settings, updateSettings, items } = useStore();
   const entries = useJournal((s) => s.entries);
+  const notes = useJournal((s) => s.notes);
+  const notesPin = useLock((s) => !!s.config?.notes);
   const hasLock = useLock((s) => !!s.config);
   const locked = useLock(isLocked);
   const [askPw, setAskPw] = useState(false);
@@ -50,7 +53,7 @@ export function Settings() {
     setPw2('');
   };
   // a locked journal never goes into a backup as readable text
-  const startBackup = () => (hasLock && entries.length ? setAskPw(true) : void backup({ mode: 'plain' }));
+  const startBackup = () => (hasLock && (entries.length || (notesPin && notes.length)) ? setAskPw(true) : void backup({ mode: 'plain' }));
 
   const csv = () => {
     const head = ['title', 'list', 'status', 'when', 'due', 'important', 'first_step', 'note', 'link', 'created', 'done'];
@@ -371,6 +374,14 @@ export function Settings() {
         <span className="text-brand" aria-hidden="true">›</span>
       </button>
 
+      <button onClick={() => useUI.getState().openNews(NEWS - 1)} className="-mt-2 flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 text-left">
+        <span className="flex flex-1 flex-col">
+          <span className="text-[15px] font-semibold">What is new</span>
+          <span className="text-[13px] text-muted">The latest changes, shown in 30 seconds</span>
+        </span>
+        <span className="text-brand" aria-hidden="true">›</span>
+      </button>
+
       <Overline>Your data</Overline>
       <div className="flex gap-2.5 rounded-2xl bg-brand-soft p-3.5 text-[13px] leading-5 text-indigo-950">
         <Lock size={18} className="mt-0.5 flex-none" aria-hidden="true" />
@@ -395,13 +406,13 @@ export function Settings() {
         </button>
       </Card>
 
-      <Sheet open={askPw} onClose={closePw} title="Back up your journal">
+      <Sheet open={askPw} onClose={closePw} title={notesPin ? 'Back up your journal and notes' : 'Back up your journal'}>
         {locked ? (
           <LockScreen />
         ) : (
           <div className="flex flex-col gap-3 pb-2">
             <p className="text-sm leading-6 text-slate-700">
-              Your journal is locked, so it goes into the backup encrypted. Choose a password. You need it to restore the journal, and <b>nobody can recover it for you</b>. Lists and notes in the backup stay readable.
+              {notesPin ? 'Your journal and notes are locked, so they go' : 'Your journal is locked, so it goes'} into the backup encrypted. Choose a password. You need it to restore {notesPin ? 'them' : 'the journal'}, and <b>nobody can recover it for you</b>. {notesPin ? 'Lists' : 'Lists and notes'} in the backup stay readable.
             </p>
             <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="Password" placeholder="Password, at least 8 characters" className={inputCls} />
             <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-label="Same password again" placeholder="Same password again" className={inputCls} />
@@ -410,7 +421,7 @@ export function Settings() {
               {working ? 'Encrypting…' : 'Download backup'}
             </Button>
             <button className="min-h-11 text-sm font-semibold text-brand" onClick={() => void backup({ mode: 'leave-out' })}>
-              Leave the journal out
+              {notesPin ? 'Leave the journal and notes out' : 'Leave the journal out'}
             </button>
           </div>
         )}
@@ -421,17 +432,18 @@ export function Settings() {
           <span className="text-[15px]">
             Restore <b>{pending.name}</b> with {pending.count} items? This replaces everything currently in the app.
             {!pending.data.journal && !pending.data.journalSealed && entries.length > 0 && ' It has no journal, so the journal on this device stays as it is.'}
+            {!pending.data.notes && !pending.data.notesSealed && notes.length > 0 && ' It has no notes, so the notes on this device stay as they are.'}
           </span>
           {pending.data.journalSealed && (
             <div className="flex flex-col gap-2">
-              <input type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="Journal password" placeholder="Password for the journal in this backup" className={inputCls} />
+              <input type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="Journal password" placeholder={pending.data.notesSealed ? 'Password for the journal and notes' : 'Password for the journal in this backup'} className={inputCls} />
               <button
                 className="min-h-11 text-left text-[13px] font-semibold text-brand"
                 onClick={async () => {
                   await restoreBackup(pending.data);
                   setPending(null);
                   setPw('');
-                  say('Restored without the journal');
+                  say(pending.data.notesSealed ? 'Restored without the journal and notes' : 'Restored without the journal');
                 }}
               >
                 I don’t have it: restore everything else

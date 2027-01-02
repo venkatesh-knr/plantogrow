@@ -1,6 +1,6 @@
 import { ChevronRight, LockKeyhole, Moon, NotebookPen, Pin } from 'lucide-react';
 import { hasDay, lineDone, noteTitle, useJournal } from '../journal-store';
-import { isLocked, useLock } from '../lib/lock';
+import { isLocked, notesLocked, useLock } from '../lib/lock';
 import { nightDay } from '../lib/logic';
 import { href } from '../lib/router';
 import { useStore } from '../store';
@@ -35,8 +35,16 @@ export function JournalCard() {
 export function PinnedNotes() {
   const all = useJournal((s) => s.notes);
   const items = useStore((s) => s.items);
+  const shut = useLock(notesLocked);
   const notes = all.filter((n) => n.pinned).slice(0, 3);
   if (!notes.length) return null;
+  if (shut)
+    return (
+      <a href={href({ name: 'notes' })} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-3.5">
+        <LockKeyhole size={18} className="flex-none text-brand" aria-hidden="true" />
+        <span className="text-[15px] font-semibold">Pinned notes are locked</span>
+      </a>
+    );
   return (
     <Card className="flex flex-col px-3.5">
       {notes.map((n) => (

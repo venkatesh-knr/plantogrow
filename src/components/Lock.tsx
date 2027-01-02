@@ -1,7 +1,7 @@
 import { CircleHelp, Delete, Fingerprint, KeyRound, LockKeyhole, Smartphone } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useJournal } from '../journal-store';
-import { askPhone, isLocked, phoneSecurity, plainAnswer, useLock } from '../lib/lock';
+import { askPhone, isLocked, notesLocked, phoneSecurity, plainAnswer, useLock } from '../lib/lock';
 import { isNative } from '../lib/native';
 import { useUI } from '../ui-store';
 import { Button, cx } from './ui';
@@ -281,7 +281,7 @@ function Forgot({ onBack, onProved }: { onBack: () => void; onProved: () => void
       {back}
       <h2 className="font-display text-[26px] font-semibold leading-tight">Forgot your PIN?</h2>
       <p className="text-[15px] leading-6 text-muted">
-        {none ? 'No recovery question or code was set up, and a browser has no phone lock to confirm it is you.' : 'Choose a way to set a new one. Your journal stays as it is.'}
+        {none ? 'No recovery question or code was set up, and a browser has no phone lock to confirm it is you.' : `Choose a way to set a new one. Your journal ${config?.notes ? 'and notes stay as they are' : 'stays as it is'}.`}
       </p>
       <div className="flex flex-col gap-2.5">
         {native && <Way icon={<Smartphone size={22} />} title="Use your phone’s screen lock" sub="Fingerprint, pattern or phone PIN" onClick={() => void screenLock()} />}
@@ -291,7 +291,7 @@ function Forgot({ onBack, onProved }: { onBack: () => void; onProved: () => void
       {!native &&
         (sure ? (
           <div className="flex flex-col gap-3 rounded-2xl bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-            <span>This deletes every journal entry in this browser for good. Notes and lists stay.</span>
+            <span>{config?.notes ? 'This deletes every journal entry and every note in this browser for good. Lists stay.' : 'This deletes every journal entry in this browser for good. Notes and lists stay.'}</span>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" onClick={() => setSure(false)}>
                 Keep it
@@ -299,36 +299,36 @@ function Forgot({ onBack, onProved }: { onBack: () => void; onProved: () => void
               <Button
                 variant="danger"
                 onClick={async () => {
-                  await useJournal.getState().replaceAll({ entries: [] });
+                  await useJournal.getState().replaceAll(config?.notes ? { entries: [], notes: [] } : { entries: [] });
                   await remove();
-                  say('Journal deleted and lock removed');
+                  say(config?.notes ? 'Journal and notes deleted, lock removed' : 'Journal deleted and lock removed');
                 }}
               >
-                Delete journal
+                {config?.notes ? 'Delete both' : 'Delete journal'}
               </Button>
             </div>
           </div>
         ) : (
           <button onClick={() => setSure(true)} className="min-h-11 text-sm font-semibold text-rose-700">
-            {none ? 'Delete the journal and start again' : 'None of these work'}
+            {none ? (config?.notes ? 'Delete the journal and notes and start again' : 'Delete the journal and start again') : 'None of these work'}
           </button>
         ))}
     </div>
   );
 }
 
-export function LockScreen({ onUnlocked }: { onUnlocked?: () => void }) {
+export function LockScreen({ onUnlocked, what = 'journal' }: { onUnlocked?: () => void; what?: 'journal' | 'notes' }) {
   const { config, unlock } = useLock();
   const say = useUI((s) => s.say);
   const [view, setView] = useState<'pin' | 'forgot' | 'new'>('pin');
   const asked = useRef(false);
 
   const finger = useCallback(async () => {
-    if (await askPhone('Open your journal')) {
+    if (await askPhone(`Open your ${what}`)) {
       unlock();
       onUnlocked?.();
     }
-  }, [unlock, onUnlocked]);
+  }, [unlock, onUnlocked, what]);
 
   useEffect(() => {
     if (config?.biometric && !asked.current) {
@@ -354,7 +354,7 @@ export function LockScreen({ onUnlocked }: { onUnlocked?: () => void }) {
         <LockKeyhole size={28} />
       </span>
       <PinPad
-        title="Enter your journal PIN"
+        title={what === 'notes' ? 'Enter your PIN to open notes' : 'Enter your journal PIN'}
         onPin={async (p) => {
           const m = await checkPin(p);
           if (!m) onUnlocked?.();
@@ -370,8 +370,8 @@ export function LockScreen({ onUnlocked }: { onUnlocked?: () => void }) {
 }
 
 /** Shows its content only while the journal is unlocked */
-export function Gate({ children }: { children: ReactNode }) {
-  const locked = useLock(isLocked);
+export function Gate({ children, what = 'journal' }: { children: ReactNode; what?: 'journal' | 'notes' }) {
+  const locked = useLock(what === 'notes' ? notesLocked : isLocked);
   const loaded = useLock((s) => s.loaded);
   if (!loaded) return null;
   if (!locked) return children;
@@ -380,7 +380,7 @@ export function Gate({ children }: { children: ReactNode }) {
       <a href="#/" className="flex min-h-11 w-fit items-center text-sm font-semibold text-brand">
         ‹ Today
       </a>
-      <LockScreen />
+      <LockScreen what={what} />
     </main>
   );
 }

@@ -13,6 +13,7 @@ export type Route =
   | { name: 'habits' }
   | { name: 'review'; tab: 'today' | 'week' | 'insights' }
   | { name: 'decide' }
+  | { name: 'progress' }
   | { name: 'settings' };
 
 const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? '');
@@ -46,6 +47,8 @@ export function parse(hash: string): Route {
       return { name: 'review', tab: parts[1] === 'insights' ? 'insights' : parts[1] === 'week' ? 'week' : 'today' };
     case 'decide':
       return { name: 'decide' };
+    case 'progress':
+      return { name: 'progress' };
     case 'settings':
       return { name: 'settings' };
     default:

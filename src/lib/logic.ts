@@ -201,6 +201,8 @@ export function followThrough(events: HistoryEvent[], from: string, to: string):
   for (const e of events) {
     if (e.date < from || e.date > to) continue;
     if (e.type === 'done') done++;
+    // a long task that moved on its day was kept, unless it was also finished that day
+    if (e.type === 'progress' && !events.some((x) => x.type === 'done' && x.itemId === e.itemId && x.date === e.date)) done++;
     if (e.type === 'missed') missed++;
   }
   const total = done + missed;
@@ -209,7 +211,7 @@ export function followThrough(events: HistoryEvent[], from: string, to: string):
 
 /** Days in a row (ending today or yesterday) with at least one completion */
 export function activeStreak(events: HistoryEvent[], now = new Date()): number {
-  const days = new Set(events.filter((e) => e.type === 'done' || e.type === 'habit').map((e) => e.date));
+  const days = new Set(events.filter((e) => e.type === 'done' || e.type === 'habit' || e.type === 'progress').map((e) => e.date));
   let d = now;
   if (!days.has(fmt(d))) d = addDays(d, -1);
   let n = 0;

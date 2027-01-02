@@ -29,6 +29,19 @@ export interface Step {
   done: boolean;
 }
 
+/** How a task that takes more than a day is tracked; 'off' when the person said it is not one */
+export type TrackKind = 'percent' | 'steps' | 'count';
+
+/** One day of work on a long task */
+export interface WorkDay {
+  /** yyyy-MM-dd */
+  date: string;
+  /** percent at the start and end of that day */
+  from: number;
+  to: number;
+  notes: string[];
+}
+
 export interface Item {
   id: string;
   listId: string; // 'inbox' or a list id from config
@@ -61,6 +74,14 @@ export interface Item {
   snoozes?: number;
   /** sub-tasks (UI arrives in release 2; stored from day one) */
   steps?: Step[];
+  /** "Takes more than a day" and how it is tracked */
+  track?: TrackKind | 'off';
+  /** 0 to 100, when tracked by percent */
+  pct?: number;
+  count?: { done: number; total: number; unit: string };
+  work?: WorkDay[];
+  /** yyyy-MM-dd the person said "done for today" */
+  dayDone?: string;
   /** list-specific fields (release 2), e.g. pages, budget */
   extra?: Record<string, string | number>;
   createdAt: string;
@@ -68,7 +89,7 @@ export interface Item {
   doneAt?: string;
 }
 
-export type EventType = 'done' | 'habit' | 'missed' | 'dropped' | 'planned' | 'reviewed' | 'focus';
+export type EventType = 'done' | 'habit' | 'missed' | 'dropped' | 'planned' | 'reviewed' | 'focus' | 'progress';
 
 export interface HistoryEvent {
   id?: number;
@@ -111,6 +132,8 @@ export interface Settings {
   routineHours: Record<Routine, [number, number]>;
   staleDays: number;
   lastBackupAt?: string;
+  /** newest "What is new" this person has seen */
+  seenNews?: number;
 }
 
 export interface WeekNote {

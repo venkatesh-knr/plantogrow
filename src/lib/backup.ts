@@ -10,12 +10,18 @@ export interface FullBackup extends BackupFile {
   journal?: JournalEntry[];
   /** encrypted with a password the person chose */
   journalSealed?: Sealed;
+  /** the notes, encrypted with the same password when they are locked too */
+  notesSealed?: Sealed;
 }
 
 /** journal: 'plain', a password to encrypt it with, or 'leave-out' */
 export async function makeBackup(journal: { mode: 'plain' } | { mode: 'sealed'; password: string } | { mode: 'leave-out' }): Promise<FullBackup> {
   const { entries, notes } = useJournal.getState();
-  const file: FullBackup = { ...useStore.getState().exportData(), notes };
+  const lockNotes = !!useLock.getState().config?.notes;
+  const file: FullBackup = { ...useStore.getState().exportData() };
+  // locked notes never go into a backup as readable text
+  if (!lockNotes) file.notes = notes;
+  else if (journal.mode === 'sealed') file.notesSealed = await seal(notes, journal.password);
   if (journal.mode === 'plain') file.journal = entries;
   if (journal.mode === 'sealed') file.journalSealed = await seal(entries, journal.password);
   return file;
@@ -28,8 +34,9 @@ export async function makeBackup(journal: { mode: 'plain' } | { mode: 'sealed'; 
  */
 export async function restoreBackup(file: FullBackup, password?: string): Promise<{ journal: boolean }> {
   const entries = file.journalSealed && password ? await unseal<JournalEntry[]>(file.journalSealed, password) : file.journal;
+  const notes = file.notesSealed && password ? await unseal<Note[]>(file.notesSealed, password) : file.notes;
   await useStore.getState().importData(file);
-  await useJournal.getState().replaceAll({ entries, notes: file.notes });
+  await useJournal.getState().replaceAll({ entries, notes });
   return { journal: !!entries };
 }
 

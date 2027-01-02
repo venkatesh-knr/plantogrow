@@ -7,6 +7,7 @@ import { isNative } from '../lib/native';
 import { useStore, type NewItem } from '../store';
 import type { AlertMode, AreaId, Horizon, Routine } from '../types';
 import { useJournal } from '../journal-store';
+import { notesLocked, useLock } from '../lib/lock';
 import { go } from '../lib/router';
 import { noteTags } from '../lib/tags';
 import { useUI } from '../ui-store';
@@ -328,6 +329,8 @@ export function CaptureSheet() {
 
 function NoteCapture({ open, title: start, tabs, onClose }: { open: boolean; title: string; tabs: ReactNode; onClose: () => void }) {
   const { notes, addNote } = useJournal();
+  // writing a new note needs no PIN, but the tags of the others stay hidden
+  const shut = useLock(notesLocked);
   const say = useUI((s) => s.say);
   const [title, setTitle] = useState(start);
   const [text, setText] = useState('');
@@ -368,7 +371,7 @@ function NoteCapture({ open, title: start, tabs, onClose }: { open: boolean; tit
           className="w-full resize-none rounded-xl border border-line bg-white px-3 py-2.5 text-base leading-6 outline-none focus:border-brand"
         />
         <div className="flex flex-wrap gap-1.5">
-          {noteTags(notes).map((t) => (
+          {noteTags(shut ? [] : notes).map((t) => (
             <Chip key={t} active={tags.includes(t)} onClick={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])}>
               {t}
             </Chip>

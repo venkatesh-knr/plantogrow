@@ -11,6 +11,15 @@ interface UIState {
   tour: boolean;
   openTour: () => void;
   closeTour: () => void;
+  /** "What is new" */
+  news: { from: number } | null;
+  /** shows everything newer than `from` */
+  openNews: (from: number) => void;
+  closeNews: () => void;
+  /** long task whose progress is being updated */
+  updating: string | null;
+  openUpdate: (id: string) => void;
+  closeUpdate: () => void;
   toast: { text: string; at: number } | null;
   openCapture: (preset?: Partial<NewItem>) => void;
   closeCapture: () => void;
@@ -28,6 +37,12 @@ export const useUI = create<UIState>((set) => ({
   tour: false,
   openTour: () => set({ tour: true, editor: null, capture: null }),
   closeTour: () => set({ tour: false }),
+  news: null,
+  openNews: (from) => set({ news: { from }, editor: null, capture: null, updating: null }),
+  closeNews: () => set({ news: null }),
+  updating: null,
+  openUpdate: (id) => set({ updating: id, editor: null, capture: null }),
+  closeUpdate: () => set({ updating: null }),
   toast: null,
   openCapture: (preset) => set({ capture: { preset } }),
   closeCapture: () => set({ capture: null }),

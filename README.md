@@ -34,14 +34,14 @@
 ## Privacy and security
 
 - No account, no server, no analytics. Everything is stored on the device (IndexedDB inside the app).
-- Uninstalling the app or clearing browser data deletes it: use **Settings → Download backup** regularly (on Android it opens the share sheet, so you can save it to Drive or Files).
+- Uninstalling the app or clearing browser data deletes it: use **Settings → Backup and data → Download backup** regularly (on Android it opens the share sheet, so you can save it to Drive or Files).
 - Android reminders are scheduled on the phone itself; nothing is sent anywhere. Open the app at least once every two weeks to keep them scheduled.
 - Planned later: sync between devices.
 
-## Journal, notes and "Clear your mind"
+## Journal, notes and Tonight
 
 - One journal entry per day (`journal` table), notes (`notes` table), both in the same on-device database.
-- Bedtime topics and closing phrases live in `src/lib/night.ts`.
+- **Tonight** (5 pm to 4 am) is one page: mood and a few lines go straight into the day's journal entry; open items and prompts are saved with "Good night". Prompts and closing phrases live in `src/lib/night.ts`.
 - The journal lock (`src/lib/lock.ts`) stores a salted hash of the PIN, never the PIN, and leaves it out of backups. With "Lock notes too" it also covers the notes, and both are then encrypted in backups. It keeps people out of the journal screens; it does not encrypt the data on the phone.
 - Ways back in after a forgotten PIN: the phone's screen lock (Android), a question the person writes, or a recovery code. Only hashes are kept.
 - The page is kept above the on-screen keyboard by `MainActivity.java` (Android 15+) and `src/lib/keyboard.ts`.

@@ -15,6 +15,7 @@ import {
   greeting,
   isCarriedOver,
   isDueToday,
+  isEvening,
   isRepeating,
   isStale,
   kindOf,
@@ -38,7 +39,7 @@ export function Today() {
   const now = new Date();
   const t = today(now);
   // from 5 pm until 4 am the journal card moves up
-  const evening = now.getHours() >= 17 || now.getHours() < 4;
+  const evening = isEvening(now);
 
   const d = useMemo(() => {
     const open = items.filter((i) => i.status === 'open');
@@ -115,7 +116,7 @@ export function Today() {
       <WeekStrip />
 
       {isNative() && !settings.notifications && (
-        <a href={href({ name: 'settings' })} className="flex items-center gap-3 rounded-2xl bg-rose-50 p-3.5 text-rose-950">
+        <a href={href({ name: 'settings', section: 'reminders' })} className="flex items-center gap-3 rounded-2xl bg-rose-50 p-3.5 text-rose-950">
           <span className="flex-1 text-sm">
             <b>Reminders are off.</b> Turn them on so PlanToGrow can remind you, even when the app is closed.
           </span>

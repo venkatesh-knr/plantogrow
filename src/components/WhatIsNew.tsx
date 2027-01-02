@@ -1,4 +1,4 @@
-import { ChartNoAxesColumnIncreasing, CheckCheck, LockKeyhole, Moon, NotebookPen } from 'lucide-react';
+import { ChartNoAxesColumnIncreasing, CheckCheck, LockKeyhole, Moon, NotebookPen, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NEWS } from '../config';
 import { useLock } from '../lib/lock';
@@ -18,7 +18,7 @@ interface News {
   slide?: Omit<Slide, 'icon'>;
 }
 
-const MOST = 5;
+const MOST = 6;
 
 /** Newest first. To announce something: add it here with the next number and raise NEWS in config.ts. */
 function useNews(): News[] {
@@ -28,11 +28,21 @@ function useNews(): News[] {
     closeNews();
     f();
   };
-  const toLock = to(() => {
-    go({ name: 'settings' });
-    setTimeout(() => document.getElementById('journal-lock')?.scrollIntoView(), 120);
-  });
+  const toLock = to(() => go({ name: 'settings', section: 'privacy' }));
   return [
+    {
+      n: 2,
+      icon: (s) => <Moon size={s} />,
+      title: 'Tonight: one page for the evening',
+      text: 'The journal and “Clear your mind” are together now.',
+      slide: {
+        title: 'Tonight: one page for the evening',
+        body: 'Say how the day was, give each loose end a place to go, and tap a prompt if one fits. “Good night” closes the day. What you wrote before is all still there.',
+        mock: NIGHT_MOCK,
+        link: { text: 'Open Tonight', go: to(() => go({ name: 'journal', view: 'night' })) },
+      },
+    },
+    { n: 2, icon: (s) => <SlidersHorizontal size={s} />, title: 'Settings in sections', text: 'A short page, with one page for each topic.' },
     {
       n: 1,
       icon: (s) => <ChartNoAxesColumnIncreasing size={s} />,
@@ -58,17 +68,6 @@ function useNews(): News[] {
       },
     },
     { n: 1, icon: (s) => <CheckCheck size={s} />, title: 'Turn a note line into a task', text: 'Tap “Make task” and give it a date and reminder.' },
-    {
-      n: 1,
-      icon: (s) => <Moon size={s} />,
-      title: 'Clear your mind on one page',
-      text: 'Pick a topic, write, good night.',
-      slide: {
-        title: 'Clear your mind before sleep',
-        body: 'Everything is on one page now. Say where each loose end goes, tap a topic if you want to write, then “Good night”.',
-        mock: NIGHT_MOCK,
-      },
-    },
     {
       n: 1,
       icon: (s) => <LockKeyhole size={s} />,
@@ -129,7 +128,7 @@ export function WhatIsNew({ onToday }: { onToday: boolean }) {
         </Card>
         <div className="mt-auto flex flex-col gap-2.5 pt-2">
           <Button className="min-h-12" onClick={() => setShow(true)}>
-            Show me, 30 seconds
+            {`Show me, ${slides.length > 2 ? '30 seconds' : '10 seconds'}`}
           </Button>
           <Button variant="secondary" className="min-h-12" onClick={closeNews}>
             Not now

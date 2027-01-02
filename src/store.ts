@@ -457,7 +457,7 @@ export const useStore = create<State>((set, get) => {
         await db.events.clear();
         await db.items.bulkPut(data.items);
         await db.events.bulkPut(data.events);
-        await db.kv.put({ key: 'settings', value: { ...DEFAULT_SETTINGS, ...data.settings, seenNews: get().settings.seenNews } });
+        await db.kv.put({ key: 'settings', value: { ...DEFAULT_SETTINGS, ...data.settings, seenNews: get().settings.seenNews, lastBackupAt: [data.exportedAt, get().settings.lastBackupAt].filter(Boolean).sort().at(-1) } });
         await db.kv.put({ key: 'progress', value: data.progress ?? { points: 0, days: {} } });
       });
       await get().load();

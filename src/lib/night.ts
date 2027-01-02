@@ -3,7 +3,7 @@ import type { Item, Settings } from '../types';
 import { isRepeating } from './logic';
 import { wonDay } from './progress';
 
-/** "Clear your mind": the bedtime topics and closing phrases. The person picks a topic; the app never brings one up. */
+/** Tonight: the prompts and closing phrases. The person picks a prompt; the app never brings up a hard one by itself. */
 
 export interface NightTopic {
   id: string;
@@ -11,6 +11,8 @@ export interface NightTopic {
   topic: string;
   ask: string;
   ph: string;
+  /** saved in the day's journal entry itself, not with what was put down */
+  field?: 'grateful' | 'learned';
   /** appears once something is written in the first box */
   follow?: string;
   followPh?: string;
@@ -19,12 +21,18 @@ export interface NightTopic {
 }
 
 export const TOPICS: NightTopic[] = [
-  { id: 'regret', topic: 'Something I regret', ask: 'What do you wish had gone differently?', ph: 'A sentence or two is enough', follow: 'What would you say to a friend who did this?', followPh: 'Say it the same way to yourself', step: true },
+  { id: 'grateful', topic: 'Grateful for', ask: 'Who or what made today a little easier?', ph: 'One thing is enough', field: 'grateful' },
+  { id: 'learned', topic: 'I learned', ask: 'What did you learn today?', ph: 'It can be small', field: 'learned' },
+  { id: 'better', topic: 'Went well', ask: 'What went better than you expected?', ph: 'It does not have to be big', follow: 'What helped it go well?', followPh: 'Optional' },
+  { id: 'regret', topic: 'I regret', ask: 'What do you wish had gone differently?', ph: 'A sentence or two is enough', follow: 'What would you say to a friend who did this?', followPh: 'Say it the same way to yourself', step: true },
   { id: 'unsaid', topic: 'Left unsaid', ask: 'What did you want to say?', ph: 'As plainly as you like. Nobody is sent this.', follow: 'Does it still need saying?', followPh: 'It is fine if not', step: true },
   { id: 'carrying', topic: 'Not mine to fix', ask: 'What are you carrying that is not yours to fix?', ph: 'Naming it is enough for tonight', follow: 'Which part is yours, if any?', followPh: 'It is fine if the answer is none', step: true },
   { id: 'wait', topic: 'Can wait', ask: 'What can wait until next week?', ph: 'One or two things', follow: 'What happens if it waits?', followPh: 'Often, nothing much' },
+];
+
+/** No longer offered; a draft already started with one still shows it */
+export const OLD_TOPICS: NightTopic[] = [
   { id: 'easier', topic: 'Someone who helped', ask: 'Who made today a little easier?', ph: 'Who, and what they did', follow: 'Did they know it helped?', followPh: 'Optional', step: true },
-  { id: 'better', topic: 'Went well', ask: 'What went better than you expected?', ph: 'It does not have to be big', follow: 'What helped it go well?', followPh: 'Optional' },
   { id: 'free', topic: 'Just write', ask: 'Anything at all', ph: 'Write until there is nothing left to say' },
 ];
 

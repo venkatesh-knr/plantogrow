@@ -8,7 +8,7 @@ import { useStore, type NewItem } from '../store';
 import type { AlertMode, AreaId, Horizon, Routine } from '../types';
 import { useJournal } from '../journal-store';
 import { notesLocked, useLock } from '../lib/lock';
-import { go } from '../lib/router';
+import { go, writeRoute } from '../lib/router';
 import { noteTags } from '../lib/tags';
 import { useUI } from '../ui-store';
 import { Button, Chip, Sheet, Toggle, cx, inputCls } from './ui';
@@ -144,7 +144,7 @@ export function CaptureSheet() {
           onClick={() => {
             if (m !== 'journal') return setMode(m);
             closeCapture();
-            go({ name: 'journal', view: 'write', date: nightDay() });
+            go(writeRoute(nightDay()));
           }}
           className={cx('min-h-10 rounded-lg text-sm', mode === m ? 'bg-white font-bold shadow-sm' : 'font-medium text-slate-600')}
         >

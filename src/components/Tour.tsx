@@ -1,5 +1,6 @@
 import { AlarmClock, Bell, CalendarDays, ChartNoAxesColumnIncreasing, Check, ChevronLeft, ChevronRight, Grid2x2, Lock, Moon, NotebookPen, Plus, Repeat, Sparkles, Sunrise, Timer, Volume2, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { MoodFace } from './Mood';
 import { useUI } from '../ui-store';
 import { Button, cx } from './ui';
 
@@ -68,16 +69,26 @@ export const NOTES_MOCK = (
 );
 
 export const NIGHT_MOCK = (
-  <div data-keep-dark className="w-full rounded-2xl p-3 text-left" style={{ background: '#101815', color: '#E8F0ED' }}>
-    <div className="flex justify-between gap-3 text-[13px]">
+  <div className="flex w-full flex-col gap-3 rounded-2xl p-3 text-left" style={{ background: '#101815', color: '#E8F0ED' }}>
+    <div className="flex items-center justify-between gap-3 text-[13px]">
+      <span>How was today?</span>
+      <span className="flex gap-1.5" style={{ color: '#9DB0A9' }}>
+        {([0, 1, 2, 3, 4] as const).map((m) => (
+          <span key={m} style={m === 1 ? { color: '#7FD6B8' } : undefined}>
+            <MoodFace mood={m} size={22} plain />
+          </span>
+        ))}
+      </span>
+    </div>
+    <div className="flex justify-between gap-3 border-t pt-3 text-[13px]" style={{ borderColor: '#35443E' }}>
       <span>Reply to the school email</span>
       <span className="font-semibold" style={{ color: '#7FD6B8' }}>
         Tomorrow
       </span>
     </div>
-    <div className="flex flex-wrap gap-1.5 pt-3">
-      {['Something I regret', 'Left unsaid', 'Can wait', 'Went well'].map((t, k) => (
-        <span key={t} className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={k === 1 ? { background: '#1B8A6B', color: '#fff' } : { border: '1px solid #35443E' }}>
+    <div className="flex flex-wrap gap-1.5">
+      {['Grateful for', 'I learned', 'I regret', 'Can wait'].map((t, k) => (
+        <span key={t} className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={k === 0 ? { background: '#1B8A6B', color: '#fff' } : { border: '1px solid #35443E' }}>
           {t}
         </span>
       ))}
@@ -161,7 +172,7 @@ const SLIDES: Slide[] = [
   {
     icon: <Bell size={28} />,
     title: 'Reminders your way',
-    body: 'Set "Remind me at" on any item or habit and choose how it reminds you. Use Alarm for the few things you must not miss. Settings → Reminder check tests all three.',
+    body: 'Set "Remind me at" on any item or habit and choose how it reminds you. Use Alarm for the few things you must not miss. Settings → Reminders tests all three.',
     mock: (
       <Mock>
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -275,8 +286,8 @@ const SLIDES: Slide[] = [
   },
   {
     icon: <Moon size={28} />,
-    title: 'Clear your mind before sleep',
-    body: 'Give each loose end a place to go. Tap a topic if something else is on your mind, write it down, and say good night.',
+    title: 'Tonight: close the day',
+    body: 'One page for the evening. Say how the day was, give each loose end a place to go, and tap a prompt if one fits. Then say good night.',
     mock: NIGHT_MOCK,
   },
   {

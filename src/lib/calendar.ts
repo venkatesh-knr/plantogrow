@@ -1,4 +1,4 @@
-import { addDays, endOfMonth, endOfWeek, isWeekend, parseISO, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, format, endOfMonth, endOfWeek, isWeekend, parseISO, startOfMonth, startOfWeek } from 'date-fns';
 import { MISS_REASONS, listLabel } from '../config';
 import type { AlertMode, HistoryEvent, Item, MissReason, Progress, Settings } from '../types';
 import { doneOn, fmt, kindOf, nextDue, today } from './logic';
@@ -141,7 +141,7 @@ export function pastDay(date: string, events: HistoryEvent[], items: Item[], pro
       let now = '';
       if (i?.status === 'done') now = ' → done later';
       else if (i?.status === 'dropped') now = ' → let go';
-      else if (i?.plannedFor || i?.due) now = ` → moved to ${(i.plannedFor ?? i.due)!}`;
+      else if (i?.plannedFor || i?.due) now = ` → moved to ${format(parseISO((i.plannedFor ?? i.due)!), 'EEE, d MMM')}`;
       missed.push({ key: k, title, sub: `${list}${reason ? ` · ${reason.toLowerCase()}` : ''}${now}`, reason: e.reason });
     }
   }

@@ -114,7 +114,7 @@ export function buildSchedule(now = new Date()): LocalNotificationSchema[] {
     if (settings.nightReminder && !settings.nightLog?.some((n) => n.date === ds)) {
       const time = settings.nightTime ?? NIGHT_TIME;
       // a time after midnight belongs to the evening before
-      push(`night:${ds}`, at(time < '04:00' ? fmt(addDays(day, 1)) : ds, time), 'Clear your mind', 'Put down what is still going round. 3 minutes.', '#/journal/night', 'quiet');
+      push(`night:${ds}`, at(time < '04:00' ? fmt(addDays(day, 1)) : ds, time), 'Tonight', 'A line about today, and put down what is still open. 3 minutes.', '#/journal/night', 'quiet');
     }
     for (const h of items) {
       if (kindOf(h) !== 'habit' || h.status !== 'open' || !h.remindAt) continue;
@@ -234,7 +234,7 @@ export async function sendTestReminder(mode: AlertMode = 'notify'): Promise<bool
         at: Date.now() + 10_000,
         title: `Test ${label}`,
         body: { notify: 'Reminders work on this phone.', loud: 'Loud reminders work on this phone.', alarm: 'Alarms work on this phone. Tap Stop to end it.' }[mode],
-        route: '#/settings',
+        route: '#/settings/reminders',
         mode,
         keep: true,
       },

@@ -58,7 +58,7 @@ export function useReminders() {
       if (now >= settings.reviewTime && !progress.days[t]?.reviewed) fire('review', 'Evening review', 'How did today go? 1 minute.');
       const night = settings.nightTime ?? NIGHT_TIME;
       if (settings.nightReminder && night >= '04:00' && now >= night && !settings.nightLog?.some((n) => n.date === t))
-        fire('night', 'Clear your mind', 'Put down what is still going round. 3 minutes.');
+        fire('night', 'Tonight', 'A line about today, and put down what is still open. 3 minutes.');
       for (const i of items) {
         if (!i.remindAt || i.status !== 'open' || now < i.remindAt) continue;
         const due = isRepeating(i) ? isDueToday(i) && !(i.log ?? []).includes(t) : i.due === t || i.plannedFor === t;

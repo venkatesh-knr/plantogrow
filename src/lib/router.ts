@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isEvening, nightDay } from './logic';
 
 /** Tiny hash router: works on GitHub Pages and keeps the phone's back button working. */
 export type Route =
@@ -14,7 +15,10 @@ export type Route =
   | { name: 'review'; tab: 'today' | 'week' | 'insights' }
   | { name: 'decide' }
   | { name: 'progress' }
-  | { name: 'settings' };
+  | { name: 'settings'; section?: SettingsSection };
+
+export const SETTINGS_SECTIONS = ['planning', 'reminders', 'privacy', 'bedtime', 'data'] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? '');
 
@@ -50,7 +54,7 @@ export function parse(hash: string): Route {
     case 'progress':
       return { name: 'progress' };
     case 'settings':
-      return { name: 'settings' };
+      return { name: 'settings', section: SETTINGS_SECTIONS.find((s) => s === parts[1]) };
     default:
       return { name: 'today' };
   }
@@ -71,12 +75,18 @@ export function href(r: Route): string {
       return r.view === 'past' ? '#/journal' : `#/journal/${r.view}${r.date ? `/${r.date}` : ''}`;
     case 'note':
       return `#/note/${encodeURIComponent(r.id)}`;
+    case 'settings':
+      return r.section ? `#/settings/${r.section}` : '#/settings';
     case 'review':
       return r.tab === 'today' ? '#/review' : `#/review/${r.tab}`;
     default:
       return `#/${r.name}`;
   }
 }
+
+/** Where a day is written: this evening on Tonight, any other time on the plain journal page */
+export const writeRoute = (date: string, now = new Date()): Route =>
+  date === nightDay(now) && isEvening(now) ? { name: 'journal', view: 'night' } : { name: 'journal', view: 'write', date };
 
 export const go = (r: Route) => {
   window.location.hash = href(r);

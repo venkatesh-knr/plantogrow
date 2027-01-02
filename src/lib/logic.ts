@@ -21,6 +21,8 @@ export const tomorrow = (now = new Date()) => fmt(addDays(now, 1));
 export const dayAfter = (d: string) => fmt(addDays(parseISO(d), 1));
 /** The day an evening belongs to: until 4 am it is still "tonight" */
 export const nightDay = (now = new Date()) => fmt(now.getHours() < 4 ? addDays(now, -1) : now);
+/** From 5 pm until 4 am the day is closed on the Tonight page */
+export const isEvening = (now = new Date()) => now.getHours() >= 17 || now.getHours() < 4;
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 export const kindOf = (item: Pick<Item, 'listId'>) => listById(item.listId).kind;

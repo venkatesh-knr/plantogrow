@@ -125,7 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /** Number of the newest "What is new" (components/WhatIsNew.tsx). Raise it when a release has something to show. */
-export const NEWS = 1;
+export const NEWS = 2;
 
 export const POINTS = { done: 10, habit: 5, plan: 10, review: 15, focus: 5, progress: 5 };
 

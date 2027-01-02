@@ -1,7 +1,7 @@
 import { ChevronRight, LockKeyhole, Moon, NotebookPen, Pin } from 'lucide-react';
 import { hasDay, lineDone, noteTitle, useJournal } from '../journal-store';
 import { isLocked, notesLocked, useLock } from '../lib/lock';
-import { nightDay } from '../lib/logic';
+import { isEvening, nightDay } from '../lib/logic';
 import { href } from '../lib/router';
 import { useStore } from '../store';
 import { MOODS } from '../lib/mood';
@@ -15,19 +15,32 @@ export function JournalCard() {
   const saveEntry = useJournal((s) => s.saveEntry);
   const locked = useLock(isLocked);
   const written = hasDay(e);
+  const evening = isEvening();
+  const done = useStore((s) => !!s.settings.nightLog?.some((n) => n.date === day));
   return (
     <section className="flex flex-col gap-2.5 rounded-2xl bg-brand-soft p-3.5">
       <div className="flex items-center justify-between">
         <span className="text-sm font-bold text-brand-dark">How was today?</span>
         <a href={href({ name: 'journal', view: 'past' })} className="flex min-h-9 items-center text-[13px] font-semibold text-brand">
-          Past entries
+          Past days
         </a>
       </div>
       {!(locked && written) && <MoodPicker value={e?.mood} onChange={(mood) => void saveEntry(day, { mood })} />}
+      {evening ? (
+        <a href={href({ name: 'journal', view: 'night' })} className="flex min-h-15 items-center gap-3 rounded-2xl bg-brand px-3.5 py-2 text-white">
+          <Moon size={21} className="flex-none" aria-hidden="true" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[15px] font-bold">Tonight</span>
+            <span className="text-[13px]">{done ? 'Done. Open it again any time' : 'Write a line, put down what is open'}</span>
+          </span>
+          <ChevronRight size={18} className="flex-none" aria-hidden="true" />
+        </a>
+      ) : (
       <a href={href({ name: 'journal', view: 'write', date: day })} className="flex min-h-12 items-center gap-2.5 rounded-xl bg-white px-3.5 text-[15px] text-muted">
         {locked && written ? <LockKeyhole size={17} className="flex-none" aria-hidden="true" /> : <NotebookPen size={17} className="flex-none" aria-hidden="true" />}
         <span className="min-w-0 truncate">{written && locked ? 'Today’s entry is saved' : e?.text ? e.text : 'Write a few lines about today'}</span>
       </a>
+      )}
     </section>
   );
 }
@@ -65,8 +78,7 @@ export function AfterReview() {
   return (
     <Card className="flex flex-col px-3.5">
       {[
-        { to: href({ name: 'journal', view: 'write', date: nightDay() }), icon: <NotebookPen size={18} />, t: 'Write a line about today', s: 'Your journal' },
-        { to: href({ name: 'journal', view: 'night' }), icon: <Moon size={18} />, t: 'Clear your mind before sleep', s: 'Put down what is still going round. 3 minutes.' },
+        { to: href({ name: 'journal', view: 'night' }), icon: <Moon size={18} />, t: 'Tonight', s: 'A line about today, and put down what is still open. 3 minutes.' },
       ].map((x) => (
         <a key={x.to} href={x.to} className="flex min-h-15 items-center gap-3 border-t border-slate-100 first:border-0">
           <span className="flex-none text-brand">{x.icon}</span>

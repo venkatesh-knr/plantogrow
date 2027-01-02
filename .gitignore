@@ -31,3 +31,6 @@ android-signing/
 # local only: transfer leftovers and design references
 _to_delete/
 Sampledesgin/
+
+# files saved by the Claude app
+Claude outputs/

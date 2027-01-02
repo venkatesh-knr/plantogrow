@@ -89,7 +89,7 @@ describe('clear your mind', () => {
     const now = new Date();
     now.setHours(12, 0, 0, 0);
     await s().updateSettings({ nightReminder: true, nightTime: '22:15' });
-    const n = () => buildSchedule(now).filter((x) => x.title === 'Clear your mind');
+    const n = () => buildSchedule(now).filter((x) => x.title === 'Tonight');
     expect(n()).toHaveLength(14);
     expect(n()[0].extra.alert).toBe('quiet');
     await s().updateSettings({ nightLog: [{ date: fmt(now) }] });

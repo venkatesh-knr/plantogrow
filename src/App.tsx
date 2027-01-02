@@ -141,7 +141,7 @@ export default function App() {
       view = <InProgress />;
       break;
     case 'settings':
-      view = <Settings />;
+      view = <Settings section={route.section} />;
       break;
     case 'journal':
       view = (

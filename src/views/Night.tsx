@@ -1,11 +1,12 @@
 import { Check, Moon, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { MoodPicker } from '../components/Mood';
 import { cx } from '../components/ui';
-import { useJournal } from '../journal-store';
+import { hasDay, useJournal } from '../journal-store';
 import { useAutosave } from '../lib/autosave';
 import { db } from '../lib/db';
 import { nightDay, time12, uid } from '../lib/logic';
-import { allTopics, phraseFor, unfinishedOn, type NightTopic } from '../lib/night';
+import { OLD_TOPICS, allTopics, phraseFor, unfinishedOn, type NightTopic } from '../lib/night';
 import { go } from '../lib/router';
 import { useStore } from '../store';
 import type { NightChoice } from '../types';
@@ -41,7 +42,7 @@ const SHOW = 5;
 const BLANK: Answer = { text: '', follow: '' };
 const filled = (a?: Answer) => !!a && !!(a.text.trim() || a.follow.trim() || a.step?.trim());
 
-/** Bedtime page: always dark, one button, no points, no streaks */
+/** Tonight: how the day was, what is still open, a prompt if wanted. Always dark, one button, no points, no streaks. */
 export function Night() {
   const [start, setStart] = useState<Draft | null>(null);
   useEffect(() => {
@@ -73,7 +74,11 @@ const AREA = 'field-sizing-content w-full resize-none bg-transparent text-base l
 
 function Page({ start }: { start: Draft }) {
   const settings = useStore((s) => s.settings);
-  const finishNight = useJournal((s) => s.finishNight);
+  const { finishNight, saveEntry, entries } = useJournal();
+  const entry = entries.find((e) => e.date === start.day);
+  // the day itself is the journal entry: saved as it is typed, also when the page is left without "Good night"
+  const [day, setDay] = useState({ mood: entry?.mood, text: entry?.text ?? '', grateful: entry?.grateful ?? '', learned: entry?.learned ?? '' });
+  useAutosave(day, (v) => void saveEntry(start.day, { mood: v.mood, text: v.text, grateful: v.grateful.trim(), learned: v.learned.trim() }));
   const [d, setD] = useState(start);
   const [done, setDone] = useState<{ tomorrow: number; later: number; letgo: number } | null>(null);
   const busy = useRef(false);
@@ -82,9 +87,11 @@ function Page({ start }: { start: Draft }) {
     if (!busy.current) void db.kv.put({ key: KEY, value: v });
   });
 
-  const all = allTopics(settings);
+  const all = [...allTopics(settings), ...OLD_TOPICS.filter((t) => filled(d.answers[t.id]))];
+  const written = (t: NightTopic) => (t.field ? !!day[t.field].trim() : filled(d.answers[t.id]));
+  const before = entry?.night ? entry.night.items.length + entry.night.answers.length : 0;
   // a topic switched off later still shows if it was already written in tonight
-  const topics = all.filter((t) => !settings.nightOff?.includes(t.id) || filled(d.answers[t.id]));
+  const topics = all.filter((t) => !settings.nightOff?.includes(t.id) || written(t));
   const open = topics.find((t) => t.id === d.open);
   const withExtra = (c: Draft): Line[] => (c.extra.trim() ? [...c.lines, { key: uid(), text: c.extra.trim(), to: 'tomorrow' }] : c.lines);
   const addExtra = () => d.extra.trim() && setD((c) => ({ ...c, lines: withExtra(c), extra: '' }));
@@ -97,7 +104,7 @@ function Page({ start }: { start: Draft }) {
       day: d.day,
       items: withExtra(d).map(({ text, to, itemId }) => ({ text, to, itemId })),
       answers: all
-        .filter((t) => filled(d.answers[t.id]))
+        .filter((t) => !t.field && filled(d.answers[t.id]))
         .map((t) => {
           const a = d.answers[t.id];
           return { id: t.id, q: t.topic, parts: [{ label: t.ask, text: a.text.trim() }, ...(t.follow ? [{ label: t.follow, text: a.follow.trim() }] : [])], step: a.step?.trim() };
@@ -114,7 +121,7 @@ function Page({ start }: { start: Draft }) {
     <main ref={top} className="mx-auto flex min-h-full max-w-lg flex-col gap-3.5 px-5 pb-6 pt-5">
       <div className="flex min-h-11 items-center justify-between">
         <span className="flex items-center gap-2 text-[13px] font-semibold text-[#7FD3B8]">
-          <Moon size={16} aria-hidden="true" /> Clear your mind
+          <Moon size={16} aria-hidden="true" /> Tonight
         </span>
         <button onClick={() => go({ name: 'today' })} className="min-h-11 px-1 text-[13px] font-semibold text-[#9DB0A9]">
           Close
@@ -123,7 +130,22 @@ function Page({ start }: { start: Draft }) {
 
       {!done && (
         <>
-          <h1 className="font-display text-2xl font-semibold leading-tight">What is still on your mind?</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight">How was today?</h1>
+          <section className="flex flex-col rounded-2xl bg-[#17211E] px-3.5 pb-3 pt-2.5">
+            <MoodPicker night value={day.mood} onChange={(mood) => setDay({ ...day, mood })} />
+            <textarea
+              aria-label="A few lines about today"
+              rows={2}
+              placeholder="A few lines about today"
+              value={day.text}
+              onChange={(e) => setDay({ ...day, text: e.target.value })}
+              className={cx(AREA, 'mt-2.5 min-h-15 border-t border-[#2C3A35] pt-3')}
+            />
+          </section>
+          <div className="flex flex-col gap-0.5 pt-2.5">
+            <h2 className="font-display text-xl font-semibold">What is still on your mind?</h2>
+            <p className="text-sm text-[#9DB0A9]">{before ? `${before} ${before === 1 ? 'thing' : 'things'} put down earlier tonight. Anything else?` : 'Say where it goes, then let it rest.'}</p>
+          </div>
           <section className="flex flex-col rounded-2xl bg-[#17211E] px-3.5">
             {d.lines.map((l) => (
               <div key={l.key} className="flex min-h-14 items-center gap-3 border-b border-[#2C3A35] py-2">
@@ -173,8 +195,8 @@ function Page({ start }: { start: Draft }) {
           {topics.length > 0 && (
             <>
               <div className="flex flex-col gap-0.5 pt-2.5">
-                <h2 className="font-display text-xl font-semibold">Anything else to put down?</h2>
-                <p className="text-sm text-[#9DB0A9]">Tap one if it fits tonight. Or none.</p>
+                <h2 className="font-display text-xl font-semibold">Want a prompt?</h2>
+                <p className="text-sm text-[#9DB0A9]">Only if one fits tonight.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {topics.map((t) => {
@@ -186,13 +208,20 @@ function Page({ start }: { start: Draft }) {
                       onClick={() => setD({ ...d, open: on ? null : t.id })}
                       className={cx('flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-left text-sm font-semibold', on ? 'border-[#1A8468] bg-[#1A8468] text-white' : 'border-[#2C3A35]')}
                     >
-                      {filled(d.answers[t.id]) && !on && <Check size={15} strokeWidth={3} className="flex-none text-[#7FD3B8]" aria-label="Written" />}
+                      {written(t) && !on && <Check size={15} strokeWidth={3} className="flex-none text-[#7FD3B8]" aria-label="Written" />}
                       {t.topic}
                     </button>
                   );
                 })}
               </div>
-              {open && <Topic key={open.id} t={open} a={d.answers[open.id] ?? BLANK} onChange={(p) => answer(open.id, p)} />}
+              {open && (
+                <Topic
+                  key={open.id}
+                  t={open}
+                  a={open.field ? { text: day[open.field], follow: '' } : (d.answers[open.id] ?? BLANK)}
+                  onChange={(p) => (open.field ? p.text !== undefined && setDay({ ...day, [open.field]: p.text }) : answer(open.id, p))}
+                />
+              )}
             </>
           )}
           <div className="mt-auto flex pt-3">
@@ -225,6 +254,12 @@ function Page({ start }: { start: Draft }) {
                     <span className="text-[15px]">{t}</span>
                   </div>
                 ))}
+              {hasDay({ ...day, date: d.day, createdAt: '', updatedAt: '' }) && (
+                <div className="flex items-center gap-3 border-t border-[#2C3A35] py-3">
+                  <Check size={20} strokeWidth={2.6} className="min-w-5 flex-none text-[#7FD3B8]" aria-hidden="true" />
+                  <span className="text-[15px]">today is in your journal</span>
+                </div>
+              )}
             </div>
           </div>
           <div className="flex">

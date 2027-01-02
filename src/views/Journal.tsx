@@ -8,9 +8,9 @@ import { hasDay, useJournal } from '../journal-store';
 import { useAutosave } from '../lib/autosave';
 import { entriesOn, monthGrid, pastDay } from '../lib/calendar';
 import { fmtMinutes, focusMinutesOn } from '../lib/focus';
-import { fmt, nightDay, today } from '../lib/logic';
+import { fmt, isEvening, nightDay, today } from '../lib/logic';
 import { MOODS } from '../lib/mood';
-import { go, href } from '../lib/router';
+import { go, href, writeRoute } from '../lib/router';
 import { useStore } from '../store';
 import type { JournalEntry } from '../types';
 import { useUI } from '../ui-store';
@@ -18,7 +18,7 @@ import { useUI } from '../ui-store';
 const TO = { tomorrow: 'Tomorrow', later: 'Later', letgo: 'Let go' } as const;
 
 const link = (e: Pick<JournalEntry, 'date'>) => href({ name: 'journal', view: 'day', date: e.date });
-const preview = (e: JournalEntry) => e.text || e.grateful || e.learned || e.tomorrow || (e.mood !== undefined ? `${MOODS[e.mood].label} day` : 'Cleared your mind before sleep');
+const preview = (e: JournalEntry) => e.text || e.grateful || e.learned || e.tomorrow || (e.mood !== undefined ? `${MOODS[e.mood].label} day` : 'Put things down before sleep');
 
 function Face({ e, size }: { e: JournalEntry; size?: number }) {
   if (e.mood !== undefined) return <MoodFace mood={e.mood} size={size ?? 26} />;
@@ -62,21 +62,24 @@ export function JournalPast() {
   const inMonth = entries.filter((e) => isSameMonth(parseISO(e.date), month));
   // what was put down before sleep stays folded, so it is not searched either
   const list = (query ? entries.filter((e) => [e.text, e.grateful, e.learned, e.tomorrow].some((x) => x?.toLowerCase().includes(query))) : inMonth).slice().reverse();
-  const open = (d: string) => go({ name: 'journal', view: byDate.has(d) ? 'day' : 'write', date: d });
+  const open = (d: string) => go(byDate.has(d) ? { name: 'journal', view: 'day', date: d } : writeRoute(d));
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 px-5 pb-32 pt-6">
       <h1 className="font-display text-[28px] font-semibold leading-tight">Journal and notes</h1>
       <WriteTabs active="journal" />
-      <Button className="min-h-12" onClick={() => go({ name: 'journal', view: 'write', date: t })}>
-        {hasDay(mine) ? 'Continue today’s entry' : 'Write today’s entry'}
-      </Button>
+      {!isEvening(now) && (
+        <Button className="min-h-12" onClick={() => go({ name: 'journal', view: 'write', date: t })}>
+          {hasDay(mine) ? 'Continue today’s entry' : 'Write today’s entry'}
+        </Button>
+      )}
       <a href={href({ name: 'journal', view: 'night' })} className="flex items-center gap-3 rounded-2xl bg-brand-dark p-3.5 text-white">
         <Moon size={22} className="flex-none text-indigo-200" aria-hidden="true" />
-        <span className="flex flex-col">
-          <span className="text-[15px] font-bold">Clear your mind before sleep</span>
-          <span className="text-[13px] text-indigo-100">Put down what is still going round. 3 minutes.</span>
+        <span className="flex flex-1 flex-col">
+          <span className="text-[15px] font-bold">Tonight</span>
+          <span className="text-[13px] text-indigo-200">{isEvening(now) ? 'Write about today, and put down what is open' : 'For the evening: your day, and what is still open'}</span>
         </span>
+        <ChevronRight size={18} className="flex-none" aria-hidden="true" />
       </a>
 
       <Card className="flex flex-col gap-2 px-2.5 py-3">
@@ -222,7 +225,8 @@ export function JournalWrite({ date }: { date: string }) {
             [
               ['grateful', 'One thing I am grateful for'],
               ['learned', 'What I learned today'],
-              ['tomorrow', 'Tomorrow I want to'],
+              // asked in older versions: shown only where it was answered. Tonight makes a task of it instead.
+              ...(old?.tomorrow ? ([['tomorrow', 'Tomorrow I want to']] as const) : []),
             ] as const
           ).map(([k, label]) => (
             <label key={k} className="flex flex-col gap-0.5 border-t border-slate-100 py-2.5">
@@ -272,7 +276,7 @@ export function JournalDay({ date }: { date: string }) {
         <a href={href({ name: 'journal', view: 'past' })} className="flex min-h-11 items-center text-sm font-semibold text-brand">
           ‹ Journal
         </a>
-        <a href={href({ name: 'journal', view: 'write', date })} className="flex min-h-11 items-center text-sm font-semibold text-brand">
+        <a href={href(writeRoute(date))} className="flex min-h-11 items-center text-sm font-semibold text-brand">
           {hasDay(e) ? 'Edit' : 'Write'}
         </a>
       </div>
@@ -285,11 +289,11 @@ export function JournalDay({ date }: { date: string }) {
           </span>
         </div>
       </div>
-      {e?.text && <Card className="whitespace-pre-wrap break-words p-4 text-base leading-[26px]">{e.text}</Card>}
-      {extra.length > 0 && (
+      {e && (e.text || extra.length > 0) && (
         <Card className="flex flex-col gap-3 p-4">
+          {e.text && <p className="whitespace-pre-wrap break-words text-base leading-[26px]">{e.text}</p>}
           {extra.map(([k, v]) => (
-            <span key={k} className="flex flex-col gap-0.5">
+            <span key={k} className={cx('flex flex-col gap-0.5', e.text && 'border-t border-slate-100 pt-3')}>
               <span className="text-[13px] font-semibold text-muted">{k}</span>
               <span className="break-words text-[15px]">{v}</span>
             </span>
@@ -300,7 +304,17 @@ export function JournalDay({ date }: { date: string }) {
         <Card className="flex flex-col px-4">
           <button onClick={() => setNight(!night)} aria-expanded={night} className="flex min-h-13 items-center gap-3 text-left">
             <Moon size={18} className="text-brand-dark" aria-hidden="true" />
-            <span className="flex-1 text-sm">What I put down that night</span>
+            <span className="flex flex-1 flex-col py-2.5">
+              <span className="text-[15px] font-semibold">What was on my mind</span>
+              <span className="text-[13px] text-muted">
+                {[
+                  e.night.items.length ? `${e.night.items.length} ${e.night.items.length === 1 ? 'thing' : 'things'} put down` : '',
+                  e.night.answers.length ? `${e.night.answers.length} ${e.night.answers.length === 1 ? 'thought' : 'thoughts'}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+              </span>
+            </span>
             <span className="text-[13px] font-semibold text-brand">{night ? 'Hide' : 'Show'}</span>
           </button>
           {night && (
